@@ -61,7 +61,7 @@ the genome browser at that position when the sample has reads.
 
 The **Columns** menu adds the locus tag, the location and the description; the gene name is
 always shown. **Export table** saves the rows showing as CSV, each cell naming its mutations,
-or as an SVG drawing of the table with its legend.
+or as an SVG drawing of the table with its legend, or as that drawing in a PNG image.
 
 ## Gene plots
 
@@ -74,7 +74,8 @@ large deletion, amplification, conversion or inversion -- carrying the same glyp
 base and amino-acid change for a substitution) and the populations it was found in. **Fit to width** draws every gene across the page; **Same scale** draws them all at one scale,
 so a long gene is long and a short one short; a plot wider than the page scrolls sideways
 rather than shrinking. **Download SVG** saves one plot as a vector
-file for a figure, at whichever scale is showing.
+file for a figure, at whichever scale is showing, and **Download PNG** the same plot as an
+image.
 
 ## Count plots
 
@@ -95,4 +96,5 @@ blindness, and the legend above the plot names them.
 **Axis** chooses **Percent**, every bar as shares of its own *N*, or **Count**, every bar on
 one scale of mutations. **Hatch predicted inactivating** hatches the part of each kind that
 breseq predicts knocks the gene out. **Export plot** saves the plot as an SVG with its legend
-drawn in, or as a CSV of each gene's *N* and how many of each kind it has.
+drawn in, as the same picture in a PNG, or as a CSV of each gene's *N* and how many of each
+kind it has.

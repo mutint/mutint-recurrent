@@ -167,15 +167,21 @@
             window.mutintRecurrentPlot.download("\ufeff" + lines.join("\n") + "\n",
                                                 "recurrent_" + fileStem + ".csv", "text/csv;charset=utf-8");
         }
-        function exportSvg() {
-            var text = window.mutintRecurrentPlot.tableSvg(shownGenes(), data, shownColumns(), function (m, gene) {
+        function tableFileSvg() {
+            return window.mutintRecurrentPlot.tableSvg(shownGenes(), data, shownColumns(), function (m, gene) {
                 return m.shades[gene.key] || "outline";
             }, headerColor);
-            window.mutintRecurrentPlot.download(text, "recurrent_" + fileStem + ".svg", "image/svg+xml");
         }
+        function exportSvg() {
+            window.mutintRecurrentPlot.download(tableFileSvg(), "recurrent_" + fileStem + ".svg", "image/svg+xml");
+        }
+        // PNGs are the SVG files' own text rasterised (core's js/svg_png.js), so they match.
         Array.prototype.forEach.call(root.querySelectorAll("[data-export]"), function (button) {
             button.addEventListener("click", function () {
-                if (button.getAttribute("data-export") === "csv") { exportCsv(); } else { exportSvg(); }
+                var kind = button.getAttribute("data-export");
+                if (kind === "csv") { exportCsv(); }
+                else if (kind === "png") { window.mutintSvgToPng(tableFileSvg(), "recurrent_" + fileStem + ".png"); }
+                else { exportSvg(); }
             });
         });
 
@@ -387,14 +393,20 @@
             window.mutintRecurrentPlot.download("\ufeff" + lines.join("\n") + "\n",
                                                 "recurrent_counts_" + fileStem + ".csv", "text/csv;charset=utf-8");
         }
+        function countsFileSvg() {
+            return window.mutintCountBars.serialize(
+                countSvg(shownGenes(), window.mutintCountBars.FILE_FONT_FAMILY, true));
+        }
         function exportCountsSvg() {
-            var svg = countSvg(shownGenes(), window.mutintCountBars.FILE_FONT_FAMILY, true);
-            window.mutintCountBars.download(window.mutintCountBars.serialize(svg),
-                                                "recurrent_counts_" + fileStem + ".svg", "image/svg+xml");
+            window.mutintCountBars.download(countsFileSvg(), "recurrent_counts_" + fileStem + ".svg",
+                                            "image/svg+xml");
         }
         Array.prototype.forEach.call(root.querySelectorAll("[data-count-export]"), function (button) {
             button.addEventListener("click", function () {
-                if (button.getAttribute("data-count-export") === "csv") { exportCountsCsv(); } else { exportCountsSvg(); }
+                var kind = button.getAttribute("data-count-export");
+                if (kind === "csv") { exportCountsCsv(); }
+                else if (kind === "png") { window.mutintSvgToPng(countsFileSvg(), "recurrent_counts_" + fileStem + ".png"); }
+                else { exportCountsSvg(); }
             });
         });
 

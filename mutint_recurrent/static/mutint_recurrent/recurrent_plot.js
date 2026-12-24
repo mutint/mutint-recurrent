@@ -602,6 +602,17 @@
                      "image/svg+xml");
         });
         h.appendChild(link);
+        // The same file rasterised (core's js/svg_png.js), beside it.
+        var png = document.createElement("a");
+        png.className = "mr-download";
+        png.textContent = "Download PNG";
+        png.href = "#";
+        png.addEventListener("click", function (event) {
+            event.preventDefault();
+            window.mutintSvgToPng(standalone(svg),
+                                  gene.name + "_" + ((options && options.fileStem) || "recurrent") + ".png");
+        });
+        h.appendChild(png);
         return div;
     }
 

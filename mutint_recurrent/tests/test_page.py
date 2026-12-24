@@ -40,6 +40,10 @@ class PageTestCase(fx.RecurrentFixture):
         self.assertIn("mutint_recurrent/recurrent.js", html)
         self.assertIn("mutint_recurrent/recurrent_plot.js", html)
         self.assertIn("js/count_bars.js", html)
+        # PNG beside both SVG exports, drawn by core's js/svg_png.js (loaded from base.html).
+        self.assertIn('data-export="png"', html)
+        self.assertIn('data-count-export="png"', html)
+        self.assertIn("js/svg_png.js", html)
         self.assertNotIn("recurrent_counts.js", html)
         self.assertIn('data-view="counts">Count plots</a>', html)
         self.assertIn('data-role="counts-view"', html)
