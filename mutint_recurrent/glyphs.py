@@ -1,6 +1,6 @@
 """The glyph rule and its names, re-exported from mutint-core.
 
-They were this plugin's until mutint-circos drew the same shapes on its rings; plugins do not
+They were this plugin's until mutint-genome drew the same shapes on its rings; plugins do not
 import each other, so the rule and the sprite (`glyphs/sprite.html`, ids `glyph-<name>`) live
 in `mutint_common.glyphs`. The shade rule -- what a mutation does to a gene -- is still decided
 here, in `analysis.py`; only its three words are in core, beside the glyphs they are drawn with.

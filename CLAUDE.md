@@ -82,7 +82,7 @@ coordinates, no products and no plots.
 
 `glyph_for(mutation_type, snp_type, mutation_category, size_change)` reads the promoted
 columns, never a display string. **The rule and the sprite are mutint-core's now**
-(`mutint_common/glyphs.py`, `glyphs/sprite.html`, ids `glyph-<name>`), because mutint-circos
+(`mutint_common/glyphs.py`, `glyphs/sprite.html`, ids `glyph-<name>`), because mutint-genome
 draws the same shapes on its rings and plugins do not import each other; this plugin's
 `glyphs.py` re-exports them, the page includes core's sprite, and core's `test_glyphs`
 asserts the names and the symbols agree. `GLYPHS` is the table and the legend's order. The
@@ -240,7 +240,7 @@ The table is in stacking order, bottom up; the legend lists the narrow group fir
 group top-down, as the figure does. **The palette is Okabe-Ito's eight plus grey and white**,
 ten colours for ten categories, so it holds under the common colour-vision deficiencies;
 white goes to the rarest, inversions and conversions, and the outline draws it; the
-hues follow the figure's, with deletion black and indel grey by request. Circos's LTEE colours
+hues follow the figure's, with deletion black and indel grey by request. mutint-genome's LTEE colours
 were not reused: they colour coarser types, and their red/green pair is what a colourblind-safe
 palette must avoid. Every segment has a `#222` outline, which is what keeps the yellow
 visible.
