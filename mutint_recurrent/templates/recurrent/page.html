@@ -2,7 +2,7 @@
 {% load static %}
 {% comment %} The Recurrent page. The derivation travels as JSON (`recurrent-data`) and the
    three views are drawn by the page's scripts: recurrent.js owns the controls and the table,
-   recurrent_plot.js draws one SVG per gene, recurrent_counts.js the count plots. The table's
+   recurrent_plot.js draws one SVG per gene, and core's js/count_bars.js the count plots. The table's
    header is server-rendered, as the matrix's is, so a test can count its columns and a
    sample column wears its population's color from the start. {% endcomment %}
 {% block title %}{{ title }}{% endblock %}
@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="{% static 'css/breseq_table.css' %}?v={{ asset_version }}">
     <link rel="stylesheet" href="{% static 'mutint_recurrent/recurrent.css' %}?v={{ asset_version }}">
     <script src="{% static 'mutint_recurrent/recurrent_plot.js' %}?v={{ asset_version }}"></script>
-    <script src="{% static 'mutint_recurrent/recurrent_counts.js' %}?v={{ asset_version }}"></script>
+    <script src="{% static 'js/count_bars.js' %}?v={{ asset_version }}"></script>
     <script src="{% static 'mutint_recurrent/recurrent.js' %}?v={{ asset_version }}"></script>
 {% endblock %}
 {% block header %}{% include "experiment_header.html" with page="Recurrent" %}{% endblock %}
@@ -103,7 +103,7 @@
                    value="{{ data.default_flank }}" data-role="flank" aria-label="Flanking bases"/> bp
         </label>
         <div class="mr-scale" data-role="count-axis-group" title="Each bar as shares of its own total, or every bar on one scale of mutation counts">
-            Y axis:
+            Axis:
             <div class="btn-group" role="group">
                 <button type="button" class="btn btn-default active" data-count-axis="percent">Percent</button>
                 <button type="button" class="btn btn-default" data-count-axis="count">Count</button>

@@ -15,7 +15,8 @@ from mutint_common.util import get_user_context
 from mutint_export.util import safe_filename
 from mutint_import.annotate.annotator import PROMOTER_DISTANCE
 from mutint_experiment import models
-from mutint_recurrent.analysis import BAR_CATEGORIES, BAR_GROUPS, recurrent_genes
+from mutint_recurrent.analysis import recurrent_genes
+from mutint_recurrent.glyphs import count_legend
 from mutint_recurrent.glyphs import GLYPHS, SHADES
 
 logger = logging.getLogger(__name__)
@@ -31,15 +32,6 @@ COLUMNS = (
 )
 
 DEFAULT_MINIMUM = 2
-
-
-def count_legend():
-    """The count plots' legend boxes: one per bar group, narrow (base substitutions) first,
-    each listing its categories top-down -- the reverse of stacking, as the bar reads."""
-    return [{"title": words,
-             "entries": [{"words": w, "color": color}
-                         for _, w, g, color in reversed(BAR_CATEGORIES) if g == key]}
-            for key, words in BAR_GROUPS]
 
 
 def recurrent(request):

@@ -123,7 +123,7 @@
 /* The count plots: one drawing at its own pixel size, scrolling sideways in its box when
    there are more genes than fit, like the plots under Same scale. */
 .mr-counts { overflow-x: auto; max-width: 100%; }
-.mr-count-plot { display: block; }
+.mutint-count-bars { display: block; }
 /* The count plots' legend swatches, in the HTML legend boxes above the drawing. */
 .mr-swatch {
     display: inline-block; width: 14px; height: 14px; vertical-align: middle;

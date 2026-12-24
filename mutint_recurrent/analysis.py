@@ -39,8 +39,9 @@ from mutint_sample.models import Mutation
 from mutint_sample.mutation_matrix import PALETTE_SIZE, palette_indexes, sample_page_url
 from mutint_sample.util import calls_for_samples, get_ordered_sample_dict
 
-from mutint_recurrent import glyphs as g
-from mutint_recurrent.glyphs import GRAY, OUTLINE, SOLID, glyph_for, size_change
+from mutint_recurrent.glyphs import (
+    GRAY, OUTLINE, SOLID, bar_category, count_categories_payload, glyph_for, size_change,
+)
 
 #: The three lists, strongest first: a gene named in two of them -- a split-location gene a
 #: deletion removes one segment of and clips the other -- takes the first.
@@ -60,59 +61,6 @@ NO_POPULATION = "(no population)"
 
 #: Mutation types that, crossing more than one gene, count only when the page is asked to.
 MULTI_GENE_TYPES = frozenset(("DEL", "AMP", "CON", "INT", "INV"))
-
-#: The count plots' two bar widths: base substitutions are the narrow bar stacked on top,
-#: everything else the wide bar beneath, as the figure the page copies draws them.
-NARROW, WIDE = "narrow", "wide"
-BAR_GROUPS = ((NARROW, "Base substitutions"), (WIDE, "Other mutations"))
-
-#: The count plots' categories, `(key, words, group, color)`, in stacking order from the
-#: bottom of the bar -- the wide group first -- and so in reverse legend order. The colors are
-#: Okabe-Ito's eight plus grey and white, so the ten stay apart under the common colour-vision
-#: deficiencies; the hues follow the figure the page copies, with deletion black and small
-#: indel grey. White goes to the rarest category, inversions and conversions; every segment's
-#: outline is what draws it.
-BAR_CATEGORIES = (
-    ("mob", "Insertion sequence", WIDE, "#CC79A7"),
-    ("indel", "Indel or multibase substitution (≤ 50 bp)", WIDE, "#999999"),
-    ("large_deletion", "Deletion (> 50 bp)", WIDE, "#000000"),
-    ("large_insertion", "Insertion or amplification (> 50 bp)", WIDE, "#56B4E9"),
-    ("structural", "Other structural (INV, CON)", WIDE, "#FFFFFF"),
-    ("nonsense", "Nonsense", NARROW, "#D55E00"),
-    ("nonsynonymous", "Nonsynonymous", NARROW, "#0072B2"),
-    ("synonymous", "Synonymous", NARROW, "#009E73"),
-    ("noncoding", "RNA gene or pseudogene", NARROW, "#F0E442"),
-    ("intergenic", "Intergenic", NARROW, "#E69F00"),
-)
-
-_GLYPH_CATEGORIES = {
-    g.TOMBSTONE: "nonsense",
-    g.SQUARE: "nonsynonymous",
-    g.CIRCLE: "synonymous",
-    g.DIAMOND: "noncoding",
-    g.DIAMOND_DOWN: "intergenic",
-    g.TRAPEZOID: "large_deletion",
-    g.TRIANGLE: "indel",
-    g.TRIANGLE_DOWN: "indel",
-    g.BOWTIE: "mob",
-    g.TRAPEZOID_DOWN: "large_insertion",
-    g.PARALLELOGRAM: "structural",
-    g.BARBELL: "structural",
-}
-
-
-def bar_category(glyph, mutation_type=""):
-    """The count plots' category for a mutation, read off its glyph.
-
-    The glyph already decides a base substitution's class and an indel's size, so this is a
-    table. One exception: a SUB replacing like with like is drawn as the parallelogram, with
-    gene conversions, but is a multibase substitution here, in the indel category. breseq
-    sizes a SUB by its net change in length, so a length-keeping one is always small; a SUB
-    that changes the length has already taken an insertion's or a deletion's glyph."""
-    if mutation_type == "SUB" and glyph == g.PARALLELOGRAM:
-        return "indel"
-    return _GLYPH_CATEGORIES.get(glyph, "structural")
-
 
 def genes_touched(annotation):
     """`[(name, locus_tag, list_key)]` for every gene a mutation's annotation names, each once.
@@ -397,8 +345,6 @@ def recurrent_genes(experiment):
         "default_flank": DEFAULT_FLANK_BASES,
         "max_flank": MAX_FLANK_BASES,
         # The count plots' categories and their two groups, so the legend cannot drift.
-        "bar_categories": [{"key": key, "words": words, "group": group, "color": color}
-                           for key, words, group, color in BAR_CATEGORIES],
-        "bar_groups": [{"key": key, "words": words} for key, words in BAR_GROUPS],
+        **count_categories_payload(),
     }
 

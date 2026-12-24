@@ -78,21 +78,21 @@ file for a figure, at whichever scale is showing.
 
 ## Count plots
 
-**Count plots** draws one stacked bar per gene that reaches the minimum, in the table's order.
-The number over each bar, *N*, is the gene's **independent mutations**: a different mutation
+**Count plots** draws one stacked horizontal bar per gene that reaches the minimum, in the
+table's order. The number at the end of each row, *N*, is the gene's **independent mutations**: a different mutation
 counts again, and so does the same mutation found in another population, while the same
 mutation in two samples of one population counts once. So *N* can be larger than the table's
 count of populations.
 
 Each bar is divided by the kind of mutation. Base substitutions -- intergenic, in an RNA gene
-or pseudogene, synonymous, nonsynonymous, nonsense -- are a narrow bar stacked on top. Large
+or pseudogene, synonymous, nonsynonymous, nonsense -- are a thinner bar continuing it. Large
 deletions, small indels and multibase substitutions (up to 50 bp), large insertions and
 amplifications, insertion sequences, and other structural changes (inversions,
-conversions) are a wide bar beneath.
+conversions) are the thick bar, from the left.
 The colors are chosen to stay distinguishable to readers with the common forms of color
 blindness, and the legend above the plot names them.
 
-**Y axis** chooses **Percent**, every bar as shares of its own *N*, or **Count**, every bar on
+**Axis** chooses **Percent**, every bar as shares of its own *N*, or **Count**, every bar on
 one scale of mutations. **Hatch predicted inactivating** hatches the part of each kind that
 breseq predicts knocks the gene out. **Export plot** saves the plot as an SVG with its legend
 drawn in, or as a CSV of each gene's *N* and how many of each kind it has.

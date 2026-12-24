@@ -7,7 +7,7 @@
  * does not count is still drawn, in the cells and on the plots of the genes that make the
  * cut, told apart only by its hover text: the reader sees the deletion that took the gene out
  * as well as the hits that put it in the table. A third view, the count plots, is drawn by
- * recurrent_counts.js from bars this script counts (`countsOf`). The counting is repeated here rather than taken from the server so the
+ * core's js/count_bars.js from bars this script counts (`countsOf`). The counting is repeated here rather than taken from the server so the
  * checkbox costs no request; the server's counts are what the page would show with it ticked. Four choices are remembered
  * through mutintPreferences: `recurrent.columns` ({hidden, shown}, read the way the matrix
  * reads its own), `recurrent.view`, `recurrent.span_deletions` and `recurrent.min.<experiment>`.
@@ -304,10 +304,9 @@
         /* The count plots: one bar per shown gene, its height the gene's independent
            mutations -- distinct (mutation, population) pairs among the ones that count, so a
            different event counts again and so does the same event in another population,
-           while the same event in two samples of one population is one. That is N over the
-           bar, which can exceed the table's # Pops; it is the table's # Muts. Each pair falls into
+           while the same event in two samples of one population is one. That is the bar's N, which can exceed the table's # Pops; it is the table's # Muts. Each pair falls into
            its mutation's category, and is inactivating when its shade on this gene is solid.
-           The y axis is percent of each bar's own N or one scale of raw counts
+           The axis is percent of each bar's own N or one scale of raw counts
            (`recurrent.count_axis`), and the inactivating part of each segment may be hatched
            (`recurrent.count_hatch`). */
         function countsOf(gene) {
@@ -325,7 +324,7 @@
                 if (m.shades[gene.key] === "solid") { seg.inactivating += 1; }
                 n += 1;
             });
-            return { gene: gene, n: n, segments: segments };
+            return { gene: gene, label: gene.name, italic: true, n: n, segments: segments };
         }
         var countAxis = prefs.get("recurrent.count_axis", "percent") === "count" ? "count" : "percent";
         function showCountAxis() {
@@ -360,9 +359,9 @@
         /* On the page the legend is the boxes above the drawing; a file has no page around
            it, so its legend is drawn in, under the bars. */
         function countSvg(genes, fontFamily, withLegend) {
-            return window.mutintRecurrentCounts.draw(genes.map(countsOf), data,
-                                                     { axis: countAxis, hatch: hatchBox.checked, fontFamily: fontFamily,
-                                                       legend: !!withLegend });
+            return window.mutintCountBars.draw(genes.map(countsOf), data,
+                                               { axis: countAxis, hatch: hatchBox.checked, fontFamily: fontFamily,
+                                                 legend: !!withLegend, hatchWords: "Predicted to inactivate the gene" });
         }
         function drawCounts(genes) {
             countsBox.textContent = "";
@@ -389,8 +388,8 @@
                                                 "recurrent_counts_" + fileStem + ".csv", "text/csv;charset=utf-8");
         }
         function exportCountsSvg() {
-            var svg = countSvg(shownGenes(), window.mutintRecurrentPlot.FILE_FONT_FAMILY, true);
-            window.mutintRecurrentPlot.download(window.mutintRecurrentPlot.serialize(svg),
+            var svg = countSvg(shownGenes(), window.mutintCountBars.FILE_FONT_FAMILY, true);
+            window.mutintCountBars.download(window.mutintCountBars.serialize(svg),
                                                 "recurrent_counts_" + fileStem + ".svg", "image/svg+xml");
         }
         Array.prototype.forEach.call(root.querySelectorAll("[data-count-export]"), function (button) {

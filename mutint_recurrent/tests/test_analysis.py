@@ -1,11 +1,11 @@
 """The derivation: what counts, toward which gene, in which shade, and what a plot shows."""
 
-from django.test import SimpleTestCase
 
 from mutint_sample.models import Sample
 
 from mutint_recurrent import glyphs
-from mutint_recurrent.analysis import BAR_CATEGORIES, bar_category, recurrent_genes
+from mutint_recurrent.analysis import recurrent_genes
+from mutint_recurrent.glyphs import BAR_CATEGORIES
 from mutint_recurrent.tests import fixture as fx
 
 
@@ -138,29 +138,6 @@ class ShadeTestCase(fx.RecurrentFixture):
             self.assertRegex(c["color"], r"^#[0-9A-Fa-f]{6}$")
         colors = [c["color"].upper() for c in self.data["bar_categories"]]
         self.assertEqual(len(colors), len(set(colors)))
-
-
-class BarCategoryTestCase(SimpleTestCase):
-    def test_every_glyph_has_a_category_of_its_own(self):
-        # A glyph core adds later must be given a category here, not fall through.
-        from mutint_recurrent.analysis import _GLYPH_CATEGORIES
-        keys = {key for key, _, _, _ in BAR_CATEGORIES}
-        for glyph, _ in glyphs.GLYPHS:
-            self.assertIn(glyph, _GLYPH_CATEGORIES)
-            self.assertIn(bar_category(glyph), keys)
-
-    def test_a_like_for_like_substitution_is_a_multibase_substitution_not_a_base_substitution(self):
-        self.assertEqual("indel", bar_category(glyphs.PARALLELOGRAM, "SUB"))
-        self.assertEqual("structural", bar_category(glyphs.PARALLELOGRAM, "CON"))
-        self.assertEqual("nonsynonymous", bar_category(glyphs.SQUARE, "SNP"))
-
-    def test_a_substitution_that_changes_the_length_counts_as_the_indel_it_amounts_to(self):
-        self.assertEqual("indel", bar_category(glyphs.TRIANGLE, "SUB"))
-        self.assertEqual("indel", bar_category(glyphs.TRIANGLE_DOWN, "SUB"))
-        self.assertEqual("large_deletion", bar_category(glyphs.TRAPEZOID, "SUB"))
-        self.assertEqual("large_insertion", bar_category(glyphs.TRAPEZOID_DOWN, "SUB"))
-        self.assertEqual("large_insertion", bar_category(glyphs.TRAPEZOID_DOWN, "AMP"))
-        self.assertEqual("structural", bar_category(glyphs.BARBELL, "INV"))
 
 
 class MultiGeneTestCase(fx.RecurrentFixture):

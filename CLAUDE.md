@@ -201,11 +201,13 @@ legend DOM so the two cannot list different glyphs), so the file stands alone.
 
 ## Count plots
 
-The third tab, drawn by `recurrent_counts.js` from bars `recurrent.js` counts (`countsOf`):
-one stacked bar per shown gene, after the figure of a paper's recurrent-gene panel. It needs
+The third tab, drawn by mutint-core's `js/count_bars.js` from bars `recurrent.js` counts
+(`countsOf`): one stacked horizontal bar per shown gene, after the figure of a paper's
+recurrent-gene panel (there upright). Core's **Counts** page draws an experiment's samples
+or populations with the same drawer and categories. It needs
 no reference, so it is never disabled.
 
-**A bar counts independent mutations, not populations.** N, written over each bar, is the
+**A bar counts independent mutations, not populations.** N, written at the end of each bar's row, is the
 number of distinct (mutation, population) pairs among the gene's mutations that count -- a
 different event counts again, the same event in another population counts again, the same
 event in two samples of one population is one. So N can exceed the table's # Pops; it is
@@ -213,9 +215,11 @@ what # Muts shows. The
 minimum, the gene order and the **Count mutations spanning multiple genes** box all apply as
 they do to the other views.
 
-**Categories are decided on the server from the glyph**: `bar_category(glyph, type)` in
-`analysis.py`, sent as each mutation's `category`, with
-`BAR_CATEGORIES` and `BAR_GROUPS` sent whole so the legend cannot drift. A SUB is sized as
+**Categories are decided on the server from the glyph**: `bar_category(glyph, type)`, sent
+as each mutation's `category`, with the categories and groups sent whole
+(`count_categories_payload`) so the legend cannot drift. The table, the rule and the legend
+helper live in `mutint_common.glyphs` beside the glyphs, re-exported from this plugin's
+`glyphs.py`, because core's Counts page draws them too. A SUB is sized as
 breseq sizes it, by its **net** change in length: one that lengthens counts as an insertion
 (a large one with large insertions and amplifications) and one that shortens as a deletion, small or large by that net change (so 200 bp replaced
 by 195 is a small deletion), and a length-keeping one -- always "small" by that rule,
@@ -225,19 +229,19 @@ a glyph this table does not name.
 
 | group | category | glyphs | colour |
 |---|---|---|---|
-| wide, at the bottom | Insertion sequence | bowtie | `#CC79A7` |
+| wide, from the left | Insertion sequence | bowtie | `#CC79A7` |
 | | Indel or multibase substitution (≤ 50 bp) | triangle, inverted triangle; a length-keeping SUB | `#999999` |
 | | Deletion (> 50 bp) | trapezoid | `#000000` |
 | | Insertion or amplification (> 50 bp) | inverted trapezoid | `#56B4E9` |
 | | Other structural (INV, CON) | parallelogram, barbell | `#FFFFFF` |
-| narrow, on top | Nonsense | tombstone | `#D55E00` |
+| narrow, continuing it | Nonsense | tombstone | `#D55E00` |
 | | Nonsynonymous | square | `#0072B2` |
 | | Synonymous | circle | `#009E73` |
 | | RNA gene or pseudogene | diamond | `#F0E442` |
 | | Intergenic | inverted diamond | `#E69F00` |
 
-The table is in stacking order, bottom up; the legend lists the narrow group first and each
-group top-down, as the figure does. **The palette is Okabe-Ito's eight plus grey and white**,
+The table is in stacking order, left to right; the legend lists the narrow group first and
+each group in the reverse of stacking order, as the figure does. **The palette is Okabe-Ito's eight plus grey and white**,
 ten colours for ten categories, so it holds under the common colour-vision deficiencies;
 white goes to the rarest, inversions and conversions, and the outline draws it; the
 hues follow the figure's, with deletion black and indel grey by request. mutint-genome's LTEE colours
@@ -245,21 +249,20 @@ were not reused: they colour coarser types, and their red/green pair is what a c
 palette must avoid. Every segment has a `#222` outline, which is what keeps the yellow
 visible.
 
-**Y axis** (`recurrent.count_axis`): Percent draws each bar 0–100% of its own N; Count draws
+**Axis** (`recurrent.count_axis`): Percent draws each bar 0–100% of its own N; Count draws
 every bar on one scale of raw counts, ticks at 1, 2 or 5 × 10ⁿ. **Hatch predicted
 inactivating** (`recurrent.count_hatch`, off by default) hatches the part of each segment
-whose shade on that gene is `solid`, at the bottom of the segment -- white lines on a dark
+whose shade on that gene is `solid`, at the start of the segment -- white lines on a dark
 fill, black on a light one. Promoter hits (`gray`) and last-20% hits (`outline`) are not
 hatched.
 
 The drawing is its own pixel width and scrolls sideways in its box. **The legend is HTML
-above the drawing, as in the other views**: a box per bar group (`count_legend` in
-`views.py`, every category listed) and a Mutation effect box shown while hatching is on,
+above the drawing, as in the other views**: a box per bar group (`count_legend`, every category listed) and a Mutation effect box shown while hatching is on,
 taking the glyph legend's place in this view (`data-legend` tells the boxes apart, and the
 gene plots' file legend reads only the `glyph` ones). **Export plot** gives the SVG -- with
-the legend drawn in under the bars (`options.legend`), listing only the categories present,
+the legend drawn in under the axis (`options.legend`), listing only the categories present,
 since a file has no page around it -- XML declaration and Arial first,
-through `recurrent_plot.js`'s `serialize`, with the hatch patterns in its own `<defs>` -- or a
+through the drawer's own `serialize`, with the hatch patterns in its own `<defs>` -- or a
 CSV of each gene's populations, N, and every category's count and inactivating count. The
 Columns menu is hidden in this view, as nothing in it draws a gene column.
 
