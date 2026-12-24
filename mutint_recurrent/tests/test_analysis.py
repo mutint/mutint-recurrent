@@ -1,9 +1,11 @@
 """The derivation: what counts, toward which gene, in which shade, and what a plot shows."""
 
+from django.test import SimpleTestCase
+
 from mutint_sample.models import Sample
 
 from mutint_recurrent import glyphs
-from mutint_recurrent.analysis import recurrent_genes
+from mutint_recurrent.analysis import BAR_CATEGORIES, bar_category, recurrent_genes
 from mutint_recurrent.tests import fixture as fx
 
 
@@ -82,8 +84,10 @@ class ShadeTestCase(fx.RecurrentFixture):
         self.assertEqual(glyphs.CIRCLE, m["glyph"])
         self.assertEqual("outline", m["shades"]["ECK_0001"])
 
-    def test_a_synonymous_snp_in_the_last_20_percent_is_gray(self):
-        self.assertEqual("gray", self.mutation(370, "SNP")["shades"]["ECK_0001"])
+    def test_a_synonymous_snp_in_the_last_20_percent_is_outlined(self):
+        # No inactivation predicted, like any other hit outside the promoter that breseq
+        # does not call inactivating.
+        self.assertEqual("outline", self.mutation(370, "SNP")["shades"]["ECK_0001"])
 
     def test_a_frameshift_is_solid(self):
         m = self.mutation(140, "DEL")
@@ -100,9 +104,10 @@ class ShadeTestCase(fx.RecurrentFixture):
         m = self.mutation(350, "DEL")
         self.assertEqual(glyphs.TRAPEZOID, m["glyph"])
         self.assertEqual({"ECK_0001", "ECK_0002"}, set(m["shades"]))
-        # It removes the last 51 bp of geneA and the 3' 49 bp of geneB: the tail of each.
-        self.assertEqual("gray", m["shades"]["ECK_0001"])
-        self.assertEqual("gray", m["shades"]["ECK_0002"])
+        # It removes the last 51 bp of geneA and the 3' 49 bp of geneB: the tail of each,
+        # which breseq does not call inactivating.
+        self.assertEqual("outline", m["shades"]["ECK_0001"])
+        self.assertEqual("outline", m["shades"]["ECK_0002"])
         self.assertIn(m["id"], self.genes["geneA"]["mutations"])
         self.assertIn(m["id"], self.genes["geneB"]["mutations"])
 
@@ -114,6 +119,48 @@ class ShadeTestCase(fx.RecurrentFixture):
         m = self.mutation(130, "SNP")
         self.assertIn("G→A", m["label"])
         self.assertIn("W10*", m["annotation"])
+
+    def test_each_mutation_carries_its_count_plot_category(self):
+        self.assertEqual("nonsense", self.mutation(130, "SNP")["category"])
+        self.assertEqual("synonymous", self.mutation(160, "SNP")["category"])
+        self.assertEqual("indel", self.mutation(140, "DEL")["category"])
+        self.assertEqual("intergenic", self.mutation(950, "SNP")["category"])
+        self.assertEqual("large_deletion", self.mutation(350, "DEL")["category"])
+
+    def test_the_payload_carries_the_count_plot_categories_in_stacking_order(self):
+        keys = [c["key"] for c in self.data["bar_categories"]]
+        self.assertEqual([key for key, _, _, _ in BAR_CATEGORIES], keys)
+        groups = [c["group"] for c in self.data["bar_categories"]]
+        # The wide bar is stacked first, and the narrow one on top of it.
+        self.assertEqual(sorted(groups, key=lambda g: g != "wide"), groups)
+        self.assertEqual(["narrow", "wide"], [g["key"] for g in self.data["bar_groups"]])
+        for c in self.data["bar_categories"]:
+            self.assertRegex(c["color"], r"^#[0-9A-Fa-f]{6}$")
+        colors = [c["color"].upper() for c in self.data["bar_categories"]]
+        self.assertEqual(len(colors), len(set(colors)))
+
+
+class BarCategoryTestCase(SimpleTestCase):
+    def test_every_glyph_has_a_category_of_its_own(self):
+        # A glyph core adds later must be given a category here, not fall through.
+        from mutint_recurrent.analysis import _GLYPH_CATEGORIES
+        keys = {key for key, _, _, _ in BAR_CATEGORIES}
+        for glyph, _ in glyphs.GLYPHS:
+            self.assertIn(glyph, _GLYPH_CATEGORIES)
+            self.assertIn(bar_category(glyph), keys)
+
+    def test_a_like_for_like_substitution_is_a_multibase_substitution_not_a_base_substitution(self):
+        self.assertEqual("indel", bar_category(glyphs.PARALLELOGRAM, "SUB"))
+        self.assertEqual("structural", bar_category(glyphs.PARALLELOGRAM, "CON"))
+        self.assertEqual("nonsynonymous", bar_category(glyphs.SQUARE, "SNP"))
+
+    def test_a_substitution_that_changes_the_length_counts_as_the_indel_it_amounts_to(self):
+        self.assertEqual("indel", bar_category(glyphs.TRIANGLE, "SUB"))
+        self.assertEqual("indel", bar_category(glyphs.TRIANGLE_DOWN, "SUB"))
+        self.assertEqual("large_deletion", bar_category(glyphs.TRAPEZOID, "SUB"))
+        self.assertEqual("large_insertion", bar_category(glyphs.TRAPEZOID_DOWN, "SUB"))
+        self.assertEqual("large_insertion", bar_category(glyphs.TRAPEZOID_DOWN, "AMP"))
+        self.assertEqual("structural", bar_category(glyphs.BARBELL, "INV"))
 
 
 class MultiGeneTestCase(fx.RecurrentFixture):

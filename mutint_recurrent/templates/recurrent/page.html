@@ -1,15 +1,16 @@
 {% extends 'base.html' %}
 {% load static %}
-{% comment %} The Recurrent page. The derivation travels as JSON (`recurrent-data`) and the two
-   views are drawn by the page's scripts: recurrent.js owns the controls and the table,
-   recurrent_plot.js draws one SVG per gene. The table's header is server-rendered, as the
-   matrix's is, so a test can count its columns and a sample column wears its population's
-   color from the start. {% endcomment %}
+{% comment %} The Recurrent page. The derivation travels as JSON (`recurrent-data`) and the
+   three views are drawn by the page's scripts: recurrent.js owns the controls and the table,
+   recurrent_plot.js draws one SVG per gene, recurrent_counts.js the count plots. The table's
+   header is server-rendered, as the matrix's is, so a test can count its columns and a
+   sample column wears its population's color from the start. {% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block scripts_and_style %}
     <link rel="stylesheet" href="{% static 'css/breseq_table.css' %}?v={{ asset_version }}">
     <link rel="stylesheet" href="{% static 'mutint_recurrent/recurrent.css' %}?v={{ asset_version }}">
     <script src="{% static 'mutint_recurrent/recurrent_plot.js' %}?v={{ asset_version }}"></script>
+    <script src="{% static 'mutint_recurrent/recurrent_counts.js' %}?v={{ asset_version }}"></script>
     <script src="{% static 'mutint_recurrent/recurrent.js' %}?v={{ asset_version }}"></script>
 {% endblock %}
 {% block header %}{% include "experiment_header.html" with page="Recurrent" %}{% endblock %}
@@ -25,29 +26,36 @@
     {{ data|json_script:"recurrent-data" }}
     {% if authenticated %}{{ preferences|json_script:"recurrent-prefs" }}{% endif %}
 
-    <p>Genes recurrently mutated in independent populations. Distinct mutations inside a gene
-        or its putative promoter region ({{ promoter_distance }} bp upstream of the start codon)
-        count once per population. Symbols show the type of mutation. Shading shows the
-        predicted effect on gene function.</p>
+    <p>Genes recurrently mutated in independent populations. Mutations inside a gene or its
+        putative promoter region ({{ promoter_distance }} bp upstream of the start codon) count
+        toward it, either once per population or as independent mutations: distinct mutations
+        within each population, and the same mutation once for every population it is in.
+        Symbols show the type of mutation. Shading shows the predicted effect on gene
+        function.</p>
 
     <ul class="nav nav-tabs mr-tabs" data-role="view">
         <li class="active"><a href="#" data-view="table">Table</a></li>
         <li{% if not data.has_reference %} class="disabled"{% endif %}><a href="#" data-view="plots"
             {% if not data.has_reference %}data-disabled="1" title="The reference genome could not be read, so genes cannot be drawn."{% endif %}>Gene plots</a></li>
+        <li><a href="#" data-view="counts">Count plots</a></li>
     </ul>
     <div class="btn-row mr-controls">
-        <label class="view-filter-field mr-minimum">Minimum populations
+        <label class="view-filter-field mr-minimum" title="Count each gene by the populations it is mutated in, or by its independent mutations: distinct mutations within each population, the same mutation once for every population it is in">Minimum
+            <select class="form-control" data-role="count-by" aria-label="What a gene is counted by">
+                <option value="populations">populations</option>
+                <option value="mutations">mutations</option>
+            </select>
             <input type="range" min="1" max="{{ data.max_count|default:1 }}" step="1"
                    value="{{ default_minimum }}" data-role="min-slider"
-                   aria-label="Minimum number of populations a gene is mutated in"/>
+                   aria-label="Minimum count a gene must reach"/>
             <input type="number" class="form-control" min="1" max="{{ data.max_count|default:1 }}"
                    value="{{ default_minimum }}" data-role="min-box"
-                   aria-label="Minimum number of populations a gene is mutated in"/>
+                   aria-label="Minimum count a gene must reach"/>
         </label>
         <label class="view-filter-field">of
             <input type="text" class="form-control" readonly size="3"
                    value="{{ data.max_count }}" data-role="max-box"
-                   title="The most populations any gene is mutated in"/>
+                   title="The highest count any gene reaches"/>
         </label>
         <label class="mr-check" title="A deletion, amplification, conversion or inversion that crosses more than one gene is a hit on each of them only when this is ticked">
             <input type="checkbox" data-role="span-deletions"/> Count mutations spanning multiple genes
@@ -94,6 +102,23 @@
             <input type="number" class="form-control" min="0" max="{{ data.max_flank }}" step="50"
                    value="{{ data.default_flank }}" data-role="flank" aria-label="Flanking bases"/> bp
         </label>
+        <div class="mr-scale" data-role="count-axis-group" title="Each bar as shares of its own total, or every bar on one scale of mutation counts">
+            Y axis:
+            <div class="btn-group" role="group">
+                <button type="button" class="btn btn-default active" data-count-axis="percent">Percent</button>
+                <button type="button" class="btn btn-default" data-count-axis="count">Count</button>
+            </div>
+        </div>
+        <label class="mr-check" data-role="count-hatch-group" title="Hatch the part of each bar that breseq predicts inactivates the gene">
+            <input type="checkbox" data-role="count-hatch"/> Hatch predicted inactivating
+        </label>
+        <div class="mr-export" data-role="count-export-group">
+            Export plot:
+            <div class="btn-group" role="group">
+                <button type="button" class="btn btn-default" data-count-export="csv">CSV</button>
+                <button type="button" class="btn btn-default" data-count-export="svg">SVG</button>
+            </div>
+        </div>
         <div class="mr-scale" data-role="scale-group" title="Fit every gene to the width, or draw all of them at one scale so their lengths compare">
             Plot scale:
             <div class="btn-group" role="group">
@@ -104,17 +129,29 @@
     </div>
 
     <div class="mr-legend">
-        <fieldset class="mr-legend-box">
+        <fieldset class="mr-legend-box" data-legend="glyph">
             <legend>Mutation type</legend>
             {% for glyph, words in glyphs %}
                 <span class="mr-legend-entry"><svg class="mr-glyph glyph-solid"><use href="#glyph-{{ glyph }}"/></svg> {{ words }}</span>
             {% endfor %}
         </fieldset>
-        <fieldset class="mr-legend-box">
+        <fieldset class="mr-legend-box" data-legend="glyph">
             <legend>Mutation effect</legend>
             {% for shade, words in shades %}
                 <span class="mr-legend-entry"><svg class="mr-glyph glyph-{{ shade }}"><use href="#glyph-square"/></svg> {{ words }}</span>
             {% endfor %}
+        </fieldset>
+        {% for box in count_legend %}
+            <fieldset class="mr-legend-box" data-legend="count" hidden>
+                <legend>{{ box.title }}</legend>
+                {% for entry in box.entries %}
+                    <span class="mr-legend-entry"><span class="mr-swatch" style="background: {{ entry.color }}"></span> {{ entry.words }}</span>
+                {% endfor %}
+            </fieldset>
+        {% endfor %}
+        <fieldset class="mr-legend-box" data-legend="count-hatch" hidden>
+            <legend>Mutation effect</legend>
+            <span class="mr-legend-entry"><span class="mr-swatch mr-swatch-hatch"></span> predicted to inactivate the gene</span>
         </fieldset>
     </div>
 
@@ -123,7 +160,7 @@
             <table class="table mr-table" id="recurrent-table">
                 <thead>
                     <tr>
-                        <th data-key="count" title="Populations the gene is mutated in">#</th>
+                        <th data-key="count" title="Populations the gene is mutated in">#&nbsp;Pops</th>
                         <th data-key="gene">Gene</th>
                         {% for column in columns %}
                             <th data-key="{{ column.key }}"{% if not column.default_visible %} hidden{% endif %}>{{ column.title }}</th>
@@ -136,11 +173,16 @@
                 <tbody></tbody>
             </table>
         </div>
-        <p class="text-muted" data-role="empty" hidden>No gene is mutated in that many populations.</p>
+        <p class="text-muted" data-role="empty" hidden>No gene reaches that minimum.</p>
     </div>
 
     <div data-role="plots-view" hidden>
         <div data-role="plots"></div>
+    </div>
+
+    <div data-role="counts-view" hidden>
+        <div class="mr-counts" data-role="counts"></div>
+        <p class="text-muted" data-role="counts-empty" hidden>No gene reaches that minimum.</p>
     </div>
 </div>
 {% endblock %}

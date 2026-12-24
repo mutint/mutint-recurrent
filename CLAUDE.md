@@ -8,8 +8,8 @@ arrow with each mutation flagged above it.
 
 One page, an About section, no models, no migrations, nothing stored. `apps.py` registers the
 routes, the nav entry (by `url_name`, so a half-install leaves no dead link) and the About
-section; `analysis.py` is the derivation; `glyphs.py` the type-to-glyph rule; the page's two
-scripts draw the two views from one JSON payload.
+section; `analysis.py` is the derivation; `glyphs.py` the type-to-glyph rule; the page's
+three scripts draw the three views -- Table, Gene plots, Count plots -- from one JSON payload.
 
 ## The counting rule
 
@@ -44,6 +44,18 @@ not listed. The reader sees the deletion that took a gene out beside the hits th
 the table, instead of a cell that looks untouched. (A fade on the uncounted ones was tried and
 asked off: it read as a fourth shade.)
 
+**A gene can be counted by mutations instead**: the **Minimum** dropdown, populations or
+mutations, remembered as `recurrent.count_by`. Mutations is the count plots' N -- distinct
+(mutation, population) pairs among the mutations that count, so two different mutations in
+one population are two, the same mutation in two populations is two, and the same mutation
+in two samples of one population is one. `recount` keeps both on every gene (`pops`,
+`muts`) and `count` is the chosen one: the minimum, the slider's range, the sort and the
+plots' group headings (*Genes mutated in 7 populations* / *Genes with 7 independent
+mutations*) all follow it, and the table's count column is headed **# Pops** or **# Muts**
+with both numbers in its hover text. One stored minimum serves both, clamped to the mode's
+maximum. The server's payload still sorts and counts by populations; the browser decides the
+rest, as it does for the spanning box.
+
 **The reader's frequency filter is deliberately not applied.** Every present call counts. The
 ancestor *is* subtracted, through `calls_for_samples`, as everywhere else. The page renders no
 `{% view_filter_summary %}` line saying either -- it was asked off -- so the introduction's
@@ -58,16 +70,13 @@ the next:
 |---|---|---|
 | `genes_inactivated` | `solid` | breseq predicts it knocked out |
 | `genes_promoter` | `gray` | in the promoter |
-| `genes_overlapping`, wholly in the last 20% | `gray` | the region breseq never calls inactivating |
-| `genes_overlapping`, otherwise | `outline` | no inactivation predicted |
+| `genes_overlapping` | `outline` | no inactivation predicted |
 
-`terminal_only` does the 20% test against the stored reference with `Feature.
-genomic_position_to_index_strand_1`, on the *smallest* stranded index any overlapping base
-has. It is written here rather than borrowed from the annotator's `hits_start_region`, whose
-not-found fallthrough reads a gene wholly inside a mutation as terminal; for this question a
-wholly covered gene starts at index 1 and an AMP over it is `outline`. With no readable
-reference every overlapping gene is `outline`, and the page has no coordinates, no products
-and no plots -- the counts and glyphs still work.
+A hit confined to the last 20% of a gene is `outline`, like any other overlap: breseq never
+calls such a hit inactivating, so it is already absent from `genes_inactivated`, and only the
+promoter has a shade of its own. The rule reads breseq's lists alone and needs no reference,
+so an experiment whose reference cannot be read still gets every shade; it has no
+coordinates, no products and no plots.
 
 ## The glyphs
 
@@ -86,9 +95,13 @@ shade rule -- what a mutation does to the gene -- is still decided here, per gen
   trapezoid / inverted trapezoid large -- a deletion narrows upward at either size and an
   insertion widens upward. **AMP follows INS**, so a small AMP (`small_indel`) is
   the small-insertion glyph.
-- MOB bowtie; CON **and INT** parallelogram; **INV barbell** (two triangles pointing outward from a bar) -- the last two are this plugin's
+- MOB bowtie; CON, INT **and a like-for-like SUB** parallelogram; **INV barbell** (two triangles pointing outward from a bar) -- the last two are this plugin's
   choices, the request having named neither.
-- **SUB by its net size change**: longer is an insertion, shorter a deletion, equal a square.
+- **SUB by its net size change**: longer is an insertion, shorter a deletion, equal the
+  parallelogram -- never the square, which is a nonsynonymous *base* substitution and only a
+  SNP can be one. Length-keeping SUBs are rare, so they share conversion's glyph rather than
+  having their own. Size is breseq's net change (`mutation_category`), so a length-keeping
+  SUB of any span is "small" and the parallelogram's words name no size.
 
 The shades are CSS classes on the referencing `<svg>` (or the `<g>` round a plot flag), so the
 symbols carry no paint of their own.
@@ -123,7 +136,7 @@ height on a small screen.
 **The table draws no DataTable** and sorts nothing. It scrolls in a box the script sizes to
 the window, with the header stuck to the top and the gene columns stuck to the left -- the
 matrix's shape -- each pinned column's `left` written by the script as the sum of the shown
-ones before it, since `position: sticky` cannot add them up. The count column (headed #) is first, then Gene, then
+ones before it, since `position: sticky` cannot add them up. The count column (headed # Pops or # Muts) is first, then Gene, then
 the optional columns. Sample headers are vertical and colored by population through the same
 eight colors `breseq_table.css` gives the matrix, copied into `recurrent.css` because core's
 rules are scoped to `.mutation-matrix-table`; the index comes from core's `palette_indexes`,
@@ -186,6 +199,70 @@ its Helvetica does not.
 and the page's two legend boxes drawn beneath it (`legendRows`, read off the page's own
 legend DOM so the two cannot list different glyphs), so the file stands alone.
 
+## Count plots
+
+The third tab, drawn by `recurrent_counts.js` from bars `recurrent.js` counts (`countsOf`):
+one stacked bar per shown gene, after the figure of a paper's recurrent-gene panel. It needs
+no reference, so it is never disabled.
+
+**A bar counts independent mutations, not populations.** N, written over each bar, is the
+number of distinct (mutation, population) pairs among the gene's mutations that count -- a
+different event counts again, the same event in another population counts again, the same
+event in two samples of one population is one. So N can exceed the table's # Pops; it is
+what # Muts shows. The
+minimum, the gene order and the **Count mutations spanning multiple genes** box all apply as
+they do to the other views.
+
+**Categories are decided on the server from the glyph**: `bar_category(glyph, type)` in
+`analysis.py`, sent as each mutation's `category`, with
+`BAR_CATEGORIES` and `BAR_GROUPS` sent whole so the legend cannot drift. A SUB is sized as
+breseq sizes it, by its **net** change in length: one that lengthens counts as an insertion
+(a large one with large insertions and amplifications) and one that shortens as a deletion, small or large by that net change (so 200 bp replaced
+by 195 is a small deletion), and a length-keeping one -- always "small" by that rule,
+whatever its span -- shares the parallelogram with gene conversions but counts in the indel
+category here. `test_every_glyph_has_a_category_of_its_own` fails when core grows
+a glyph this table does not name.
+
+| group | category | glyphs | colour |
+|---|---|---|---|
+| wide, at the bottom | Insertion sequence | bowtie | `#CC79A7` |
+| | Indel or multibase substitution (≤ 50 bp) | triangle, inverted triangle; a length-keeping SUB | `#999999` |
+| | Deletion (> 50 bp) | trapezoid | `#000000` |
+| | Insertion or amplification (> 50 bp) | inverted trapezoid | `#56B4E9` |
+| | Other structural (INV, CON) | parallelogram, barbell | `#FFFFFF` |
+| narrow, on top | Nonsense | tombstone | `#D55E00` |
+| | Nonsynonymous | square | `#0072B2` |
+| | Synonymous | circle | `#009E73` |
+| | RNA gene or pseudogene | diamond | `#F0E442` |
+| | Intergenic | inverted diamond | `#E69F00` |
+
+The table is in stacking order, bottom up; the legend lists the narrow group first and each
+group top-down, as the figure does. **The palette is Okabe-Ito's eight plus grey and white**,
+ten colours for ten categories, so it holds under the common colour-vision deficiencies;
+white goes to the rarest, inversions and conversions, and the outline draws it; the
+hues follow the figure's, with deletion black and indel grey by request. Circos's LTEE colours
+were not reused: they colour coarser types, and their red/green pair is what a colourblind-safe
+palette must avoid. Every segment has a `#222` outline, which is what keeps the yellow
+visible.
+
+**Y axis** (`recurrent.count_axis`): Percent draws each bar 0–100% of its own N; Count draws
+every bar on one scale of raw counts, ticks at 1, 2 or 5 × 10ⁿ. **Hatch predicted
+inactivating** (`recurrent.count_hatch`, off by default) hatches the part of each segment
+whose shade on that gene is `solid`, at the bottom of the segment -- white lines on a dark
+fill, black on a light one. Promoter hits (`gray`) and last-20% hits (`outline`) are not
+hatched.
+
+The drawing is its own pixel width and scrolls sideways in its box. **The legend is HTML
+above the drawing, as in the other views**: a box per bar group (`count_legend` in
+`views.py`, every category listed) and a Mutation effect box shown while hatching is on,
+taking the glyph legend's place in this view (`data-legend` tells the boxes apart, and the
+gene plots' file legend reads only the `glyph` ones). **Export plot** gives the SVG -- with
+the legend drawn in under the bars (`options.legend`), listing only the categories present,
+since a file has no page around it -- XML declaration and Arial first,
+through `recurrent_plot.js`'s `serialize`, with the hatch patterns in its own `<defs>` -- or a
+CSV of each gene's populations, N, and every category's count and inactivating count. The
+Columns menu is hidden in this view, as nothing in it draws a gene column.
+
 ## Tests
 
 ```bash
@@ -208,8 +285,9 @@ DJANGO_SETTINGS_MODULE=recurrent_settings PYTHONPATH=/tmp:../mutint-recurrent ./
 real annotator produces every case: a nonsense SNP, a synonymous SNP in the first 80% and one
 in the last 20%, a frameshift, a promoter SNP upstream of a minus-strand gene, a deletion
 clipping two genes. Samples are breseq folders through core's importer, so the annotation
-under test is the one a real import gets. 35 tests.
+under test is the one a real import gets. 39 tests.
 
-The plots are not under test beyond the JSON they are drawn from; they were checked by
+The plots and the count plots are not under test beyond the JSON they are drawn from; they were checked by
 rendering the specificity example (31 clones, known answer *nadR*, *hslU*, *mrdA*, *gltB*)
-through the test client and screenshotting it headlessly.
+through the test client and screenshotting it headlessly; the count plots' N was checked
+against a hand count of the payload for *hslU*, *ybaL* and *nadR*.

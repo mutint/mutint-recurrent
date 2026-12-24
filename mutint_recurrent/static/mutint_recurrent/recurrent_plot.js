@@ -334,13 +334,13 @@
         return svg;
     }
 
-    /* The page's two legend boxes, read off the DOM, drawn as SVG under a plot. Each entry is
+    /* The page's two glyph legend boxes, read off the DOM, drawn as SVG under a plot. Each entry is
        a glyph and its words; the boxes are framed and titled as they are on the page. */
     function legendRows(width) {
         var g = el("g", { "class": "mr-svg-legend" });
         var y = 0;
         var LINE = 20, PAD = 8, TITLE = 13, ENTRY_GAP = 16;
-        Array.prototype.forEach.call(document.querySelectorAll(".mr-legend-box"), function (box) {
+        Array.prototype.forEach.call(document.querySelectorAll(".mr-legend-box[data-legend='glyph']"), function (box) {
             var title = (box.querySelector("legend") || {}).textContent || "";
             var entries = Array.prototype.map.call(box.querySelectorAll(".mr-legend-entry"), function (entry) {
                 var use = entry.querySelector("use");
@@ -606,5 +606,6 @@
     }
 
     window.mutintRecurrentPlot = { draw: draw, box: box, standalone: standalone, pxPerBase: pxPerBase, boxWidth: boxWidth,
-                                   windowOf: windowOf, tableSvg: tableSvg, download: download };
+                                   windowOf: windowOf, tableSvg: tableSvg, download: download,
+                                   serialize: serialize, FILE_FONT_FAMILY: FILE_FONT_FAMILY };
 }());

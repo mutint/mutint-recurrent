@@ -39,15 +39,24 @@ class PageTestCase(fx.RecurrentFixture):
         html = self.get().content.decode()
         self.assertIn("mutint_recurrent/recurrent.js", html)
         self.assertIn("mutint_recurrent/recurrent_plot.js", html)
+        self.assertIn("mutint_recurrent/recurrent_counts.js", html)
+        self.assertIn('data-view="counts">Count plots</a>', html)
+        self.assertIn('data-role="counts-view"', html)
         self.assertIn("mutint_recurrent/recurrent.css", html)
         self.assertIn('<symbol id="glyph-tombstone"', html)
         self.assertIn('data-role="columns"', html)
         self.assertIn('data-role="span-deletions"', html)
-        self.assertEqual(2, html.count('class="mr-legend-box"'))
+        self.assertEqual(2, html.count('data-legend="glyph"'))
+        # The count plots' legend is boxes above the drawing too: one per bar group.
+        self.assertEqual(2, html.count('data-legend="count"'))
+        self.assertLess(html.index("Base substitutions"), html.index("Other mutations"))
+        self.assertIn("Indel or multibase substitution (≤ 50 bp)", html)
         for key in ("locus_tag", "location", "product"):
             self.assertIn('data-value="%s"' % key, html)
         self.assertIn("Gene location", html)
         self.assertLess(html.index('data-key="count"'), html.index('data-key="gene"'))
+        self.assertIn("#&nbsp;Pops</th>", html)
+        self.assertIn('<option value="mutations">mutations</option>', html)
 
     def test_the_sidebar_and_the_header_bar_carry_the_entry(self):
         html = self.get().content.decode()

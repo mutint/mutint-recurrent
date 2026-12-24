@@ -15,8 +15,13 @@ gene's promoter.
 Mutations in the designated ancestor are left out. Your frequency filter is not applied here:
 every mutation called present in a sample counts.
 
-Set the **minimum** number of populations with the slider or the box; the box beside them shows
-the most any gene reaches. The default is 2.
+Set the **minimum** with the slider or the box; the box beside them shows the most any gene
+reaches. The default is 2. The dropdown beside **Minimum** chooses what is counted:
+**populations**, as above, or **mutations** -- a gene's independent mutations, where two
+different mutations in one population count as two, the same mutation found in two
+populations counts as two, and the same mutation in two samples of one population counts
+once. The table's first column is headed **# Pops** or **# Muts** to match, and the table and
+plots are sorted by it.
 
 A deletion, amplification, conversion or inversion that crosses several genes is a hit on
 each of them only when **Count mutations spanning multiple genes** is ticked. It is off by
@@ -42,13 +47,16 @@ its population. A cell holds one glyph per mutation that sample carries in that 
 | bowtie | mobile element insertion |
 | trapezoid | large deletion |
 | inverted trapezoid | large insertion or amplification |
-| parallelogram | gene conversion or integration |
+| parallelogram | gene conversion, integration, or a substitution of several bases that keeps the length |
+
+A substitution of several bases that changes the length is drawn as the insertion or deletion
+it amounts to, small or large by its net change, as breseq classifies it.
 | barbell (two triangles pointing outward from a bar) | inversion |
 
 A glyph is **solid** when breseq predicts the mutation inactivates the gene (a nonsense
 substitution, a frameshift, a mobile element or a deletion in its first 80%), **outlined** when
-it does not, and **gray** when it is in the promoter or in the last 20% of the gene, where
-breseq never predicts inactivation. Hover a glyph for the mutation's details; click it to open
+it does not -- including a mutation confined to the last 20% of the gene, where breseq never
+predicts inactivation -- and **gray** when it is in the promoter. Hover a glyph for the mutation's details; click it to open
 the genome browser at that position when the sample has reads.
 
 The **Columns** menu adds the locus tag, the location and the description; the gene name is
@@ -67,3 +75,24 @@ base and amino-acid change for a substitution) and the populations it was found 
 so a long gene is long and a short one short; a plot wider than the page scrolls sideways
 rather than shrinking. **Download SVG** saves one plot as a vector
 file for a figure, at whichever scale is showing.
+
+## Count plots
+
+**Count plots** draws one stacked bar per gene that reaches the minimum, in the table's order.
+The number over each bar, *N*, is the gene's **independent mutations**: a different mutation
+counts again, and so does the same mutation found in another population, while the same
+mutation in two samples of one population counts once. So *N* can be larger than the table's
+count of populations.
+
+Each bar is divided by the kind of mutation. Base substitutions -- intergenic, in an RNA gene
+or pseudogene, synonymous, nonsynonymous, nonsense -- are a narrow bar stacked on top. Large
+deletions, small indels and multibase substitutions (up to 50 bp), large insertions and
+amplifications, insertion sequences, and other structural changes (inversions,
+conversions) are a wide bar beneath.
+The colors are chosen to stay distinguishable to readers with the common forms of color
+blindness, and the legend above the plot names them.
+
+**Y axis** chooses **Percent**, every bar as shares of its own *N*, or **Count**, every bar on
+one scale of mutations. **Hatch predicted inactivating** hatches the part of each kind that
+breseq predicts knocks the gene out. **Export plot** saves the plot as an SVG with its legend
+drawn in, or as a CSV of each gene's *N* and how many of each kind it has.

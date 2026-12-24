@@ -17,12 +17,11 @@ CLAUDE.md); nothing is re-annotated here.
 
 **The shade is decided per (mutation, gene)**, because one deletion can knock out one gene and
 merely clip the tail of the next: a gene in `genes_inactivated` is `solid`; one in
-`genes_promoter` is `gray`; one in `genes_overlapping` is `gray` when the whole of the overlap
-lies in the gene's last 20% -- the region breseq never calls inactivating,
-`INACTIVATING_OVERLAP_FRACTION` -- and `outline` otherwise. The 20% test reads the stored
-reference, which is also where a gene's coordinates, product and neighbours come from; an
-experiment whose reference cannot be read still gets its counts and glyphs, with no
-coordinates, no products and no plots.
+`genes_promoter` is `gray`; one in `genes_overlapping` is `outline` -- including a hit wholly
+in the gene's last 20%, which breseq never calls inactivating and so leaves out of
+`genes_inactivated` itself. The stored reference is where a gene's coordinates, product and
+neighbours come from; an experiment whose reference cannot be read still gets its counts,
+glyphs and shades, with no coordinates, no products and no plots.
 
 Everything is `values`-shaped and nothing is stored: the page reads the result of one request.
 The calls come from `calls_for_samples`, which subtracts the designated ancestor; the
@@ -30,10 +29,9 @@ reader's frequency filter is deliberately **not** applied -- every present call 
 """
 
 import collections
-import math
 import re
 
-from mutint_import.annotate.annotator import INACTIVATING_OVERLAP_FRACTION, PROMOTER_DISTANCE
+from mutint_import.annotate.annotator import PROMOTER_DISTANCE
 from mutint_import.annotate.display import gene_list_names, text_from_html
 from mutint_import.annotation import reference_sequences_for
 from mutint_sample.breseq_report import describe_mutation
@@ -41,6 +39,7 @@ from mutint_sample.models import Mutation
 from mutint_sample.mutation_matrix import PALETTE_SIZE, palette_indexes, sample_page_url
 from mutint_sample.util import calls_for_samples, get_ordered_sample_dict
 
+from mutint_recurrent import glyphs as g
 from mutint_recurrent.glyphs import GRAY, OUTLINE, SOLID, glyph_for, size_change
 
 #: The three lists, strongest first: a gene named in two of them -- a split-location gene a
@@ -61,6 +60,58 @@ NO_POPULATION = "(no population)"
 
 #: Mutation types that, crossing more than one gene, count only when the page is asked to.
 MULTI_GENE_TYPES = frozenset(("DEL", "AMP", "CON", "INT", "INV"))
+
+#: The count plots' two bar widths: base substitutions are the narrow bar stacked on top,
+#: everything else the wide bar beneath, as the figure the page copies draws them.
+NARROW, WIDE = "narrow", "wide"
+BAR_GROUPS = ((NARROW, "Base substitutions"), (WIDE, "Other mutations"))
+
+#: The count plots' categories, `(key, words, group, color)`, in stacking order from the
+#: bottom of the bar -- the wide group first -- and so in reverse legend order. The colors are
+#: Okabe-Ito's eight plus grey and white, so the ten stay apart under the common colour-vision
+#: deficiencies; the hues follow the figure the page copies, with deletion black and small
+#: indel grey. White goes to the rarest category, inversions and conversions; every segment's
+#: outline is what draws it.
+BAR_CATEGORIES = (
+    ("mob", "Insertion sequence", WIDE, "#CC79A7"),
+    ("indel", "Indel or multibase substitution (≤ 50 bp)", WIDE, "#999999"),
+    ("large_deletion", "Deletion (> 50 bp)", WIDE, "#000000"),
+    ("large_insertion", "Insertion or amplification (> 50 bp)", WIDE, "#56B4E9"),
+    ("structural", "Other structural (INV, CON)", WIDE, "#FFFFFF"),
+    ("nonsense", "Nonsense", NARROW, "#D55E00"),
+    ("nonsynonymous", "Nonsynonymous", NARROW, "#0072B2"),
+    ("synonymous", "Synonymous", NARROW, "#009E73"),
+    ("noncoding", "RNA gene or pseudogene", NARROW, "#F0E442"),
+    ("intergenic", "Intergenic", NARROW, "#E69F00"),
+)
+
+_GLYPH_CATEGORIES = {
+    g.TOMBSTONE: "nonsense",
+    g.SQUARE: "nonsynonymous",
+    g.CIRCLE: "synonymous",
+    g.DIAMOND: "noncoding",
+    g.DIAMOND_DOWN: "intergenic",
+    g.TRAPEZOID: "large_deletion",
+    g.TRIANGLE: "indel",
+    g.TRIANGLE_DOWN: "indel",
+    g.BOWTIE: "mob",
+    g.TRAPEZOID_DOWN: "large_insertion",
+    g.PARALLELOGRAM: "structural",
+    g.BARBELL: "structural",
+}
+
+
+def bar_category(glyph, mutation_type=""):
+    """The count plots' category for a mutation, read off its glyph.
+
+    The glyph already decides a base substitution's class and an indel's size, so this is a
+    table. One exception: a SUB replacing like with like is drawn as the parallelogram, with
+    gene conversions, but is a multibase substitution here, in the indel category. breseq
+    sizes a SUB by its net change in length, so a length-keeping one is always small; a SUB
+    that changes the length has already taken an insertion's or a deletion's glyph."""
+    if mutation_type == "SUB" and glyph == g.PARALLELOGRAM:
+        return "indel"
+    return _GLYPH_CATEGORIES.get(glyph, "structural")
 
 
 def genes_touched(annotation):
@@ -90,39 +141,13 @@ def gene_key(name, locus_tag):
     return locus_tag or name
 
 
-def terminal_only(feature, start, end):
-    """Whether a mutation covering `[start, end]` touches only the last 20% of `feature`.
-
-    The index is counted from the gene's 5' end over its spliced sequence, as the annotator
-    counts it; the test is on the *smallest* index any overlapping base has, so a mutation
-    reaching into the first 80% from either side is not terminal. Written here rather than
-    borrowed from the annotator's `hits_start_region`, whose not-found fallthrough makes a
-    gene wholly inside a mutation read as terminal -- for this question a wholly covered gene
-    starts at index 1.
-    """
-    length = feature.get_length()
-    if not length:
-        return False
-    boundary = math.floor(INACTIVATING_OVERLAP_FRACTION * length)
-    lowest = None
-    for location in feature.locations:
-        low, high = max(start, location.start_1), min(end, location.end_1)
-        if low > high:
-            continue
-        for position in (low, high):
-            index, strand = feature.genomic_position_to_index_strand_1(position)
-            if strand == 0:
-                continue
-            lowest = index if lowest is None else min(lowest, index)
-    return lowest is not None and lowest > boundary
-
-
-def shade_for(list_key, feature, start, end):
+def shade_for(list_key):
+    """What a mutation does to one gene, read off which of breseq's lists names the gene:
+    knocked out, in its promoter, or neither -- a hit confined to the last 20% of the gene is
+    neither, breseq's own rule keeping it out of `genes_inactivated`."""
     if list_key == "genes_inactivated":
         return SOLID
     if list_key == "genes_promoter":
-        return GRAY
-    if feature is not None and terminal_only(feature, start, end):
         return GRAY
     return OUTLINE
 
@@ -310,12 +335,14 @@ def recurrent_genes(experiment):
         start = mutation.start_position
         end = mutation.end_position or start
         text, annotation = _label(mutation)
+        glyph = glyph_for(mutation.mutation_type, mutation.snp_type,
+                          mutation.mutation_category, size_change(mutation.genome_diff))
         browse_from = next((s for s in carriers[mutation.id] if sample_dict[s].bam_stored), None)
         entry = {
             "id": mutation.id,
             "type": mutation.mutation_type,
-            "glyph": glyph_for(mutation.mutation_type, mutation.snp_type,
-                               mutation.mutation_category, size_change(mutation.genome_diff)),
+            "glyph": glyph,
+            "category": bar_category(glyph, mutation.mutation_type),
             "seq_id": mutation.seq_id,
             "start": start,
             "end": end,
@@ -333,7 +360,7 @@ def recurrent_genes(experiment):
         for name, tag, list_key in touched:
             key = gene_key(name, tag)
             feature = index.find(name, tag)
-            entry["shades"][key] = shade_for(list_key, feature, start, end)
+            entry["shades"][key] = shade_for(list_key)
             gene = genes.get(key)
             if gene is None:
                 gene = genes[key] = {
@@ -369,5 +396,9 @@ def recurrent_genes(experiment):
         "promoter_distance": PROMOTER_DISTANCE,
         "default_flank": DEFAULT_FLANK_BASES,
         "max_flank": MAX_FLANK_BASES,
+        # The count plots' categories and their two groups, so the legend cannot drift.
+        "bar_categories": [{"key": key, "words": words, "group": group, "color": color}
+                           for key, words, group, color in BAR_CATEGORIES],
+        "bar_groups": [{"key": key, "words": words} for key, words in BAR_GROUPS],
     }
 

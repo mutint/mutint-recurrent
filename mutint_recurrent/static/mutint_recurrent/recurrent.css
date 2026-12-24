@@ -21,6 +21,7 @@
 .mr-display-controls { column-gap: 22px; }
 .mr-minimum input[type="range"] { width: 160px; vertical-align: middle; margin: 0 6px; }
 .mr-minimum input[type="number"] { width: 5em; display: inline-block; }
+.mr-minimum select { display: inline-block; width: auto; }
 .mr-controls input[readonly] { width: 4em; display: inline-block; background: #f5f5f5; }
 
 .mr-legend { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 12px; }
@@ -118,3 +119,16 @@
 /* A flag's words sit on a white box drawn by the script; the halo covers the box's edge. */
 .mr-plot .mr-flag-text { paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
 .mr-plot a .mr-flag-text:hover { text-decoration: underline; }
+
+/* The count plots: one drawing at its own pixel size, scrolling sideways in its box when
+   there are more genes than fit, like the plots under Same scale. */
+.mr-counts { overflow-x: auto; max-width: 100%; }
+.mr-count-plot { display: block; }
+/* The count plots' legend swatches, in the HTML legend boxes above the drawing. */
+.mr-swatch {
+    display: inline-block; width: 14px; height: 14px; vertical-align: middle;
+    border: 1px solid #222; margin-right: 2px;
+}
+.mr-swatch-hatch {
+    background: repeating-linear-gradient(45deg, #fff 0 2px, #000 2px 3.5px, #fff 3.5px 5px);
+}

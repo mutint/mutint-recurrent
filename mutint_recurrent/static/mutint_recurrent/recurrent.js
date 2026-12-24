@@ -6,7 +6,8 @@
  * and hides the gene columns, and hands the plots view to recurrent_plot.js. A mutation that
  * does not count is still drawn, in the cells and on the plots of the genes that make the
  * cut, told apart only by its hover text: the reader sees the deletion that took the gene out
- * as well as the hits that put it in the table. The counting is repeated here rather than taken from the server so the
+ * as well as the hits that put it in the table. A third view, the count plots, is drawn by
+ * recurrent_counts.js from bars this script counts (`countsOf`). The counting is repeated here rather than taken from the server so the
  * checkbox costs no request; the server's counts are what the page would show with it ticked. Four choices are remembered
  * through mutintPreferences: `recurrent.columns` ({hidden, shown}, read the way the matrix
  * reads its own), `recurrent.view`, `recurrent.span_deletions` and `recurrent.min.<experiment>`.
@@ -35,7 +36,7 @@
     var SHADE_WORDS = {
         solid: "predicted to inactivate the gene",
         outline: "no inactivation predicted",
-        gray: "promoter, or the last 20% of the gene"
+        gray: "in the promoter"
     };
 
     function strandWord(strand) { return strand === -1 ? "−" : strand === 1 ? "+" : ""; }
@@ -64,6 +65,9 @@
         var tableView = root.querySelector("[data-role='table-view']");
         var plotsView = root.querySelector("[data-role='plots-view']");
         var plots = root.querySelector("[data-role='plots']");
+        var countsView = root.querySelector("[data-role='counts-view']");
+        var countsBox = root.querySelector("[data-role='counts']");
+        var countsEmpty = root.querySelector("[data-role='counts-empty']");
         var maxBox = root.querySelector("[data-role='max-box']");
         var spanBox = root.querySelector("[data-role='span-deletions']");
         var minKey = "recurrent.min." + experimentId;
@@ -124,14 +128,14 @@
 
         /* Export: the table as CSV -- one row per shown gene, the shown columns, then a cell
            per sample naming each mutation with its glyph and shade -- or as a drawing. */
-        var GLYPH_WORDS = {}, SHADE_WORDS_SHORT = { solid: "inactivating", outline: "not inactivating", gray: "promoter or terminal" };
-        Array.prototype.forEach.call(root.querySelectorAll(".mr-legend-box:first-of-type .mr-legend-entry"), function (entry) {
+        var GLYPH_WORDS = {}, SHADE_WORDS_SHORT = { solid: "inactivating", outline: "not inactivating", gray: "promoter" };
+        Array.prototype.forEach.call(root.querySelectorAll(".mr-legend-box[data-legend='glyph']:first-of-type .mr-legend-entry"), function (entry) {
             var use = entry.querySelector("use");
             GLYPH_WORDS[(use.getAttribute("href") || "").replace("#glyph-", "")] = entry.textContent.trim();
         });
         function shownColumns() {
             var all = [
-                { key: "count", title: "#", text: function (g) { return String(g.count); } },
+                { key: "count", title: countTitle(), text: function (g) { return String(g.count); } },
                 { key: "gene", title: "Gene", text: function (g) { return g.name; } },
                 { key: "locus_tag", title: "Locus tag", text: function (g) { return g.locus_tag || ""; } },
                 { key: "location", title: "Gene location", text: location },
@@ -232,6 +236,29 @@
         }
         var UNCOUNTED_WORDS = "spans several genes; not counted";
 
+        /* What a gene is counted by, its minimum and its sort (`recurrent.count_by`):
+           **populations**, the distinct populations any counted mutation of it is in, or
+           **mutations**, its independent mutations -- distinct (mutation, population) pairs
+           among the counted ones, so two different mutations in one population are two and the
+           same mutation in two populations is two, the count plots' N. Both are kept on every
+           gene (`pops`, `muts`); `count` is whichever is chosen. */
+        var countBySelect = root.querySelector("[data-role='count-by']");
+        var countBy = prefs.get("recurrent.count_by", "populations") === "mutations" ? "mutations" : "populations";
+        countBySelect.value = countBy;
+        function countTitle() { return countBy === "mutations" ? "# Muts" : "# Pops"; }
+        function unitWords(n) {
+            return countBy === "mutations" ? (n === 1 ? "independent mutation" : "independent mutations")
+                : (n === 1 ? "population" : "populations");
+        }
+        function showCountBy() {
+            var th = table.querySelector("thead th[data-key='count']");
+            th.textContent = countTitle().replace(" ", "\u00a0");
+            th.title = countBy === "mutations"
+                ? "Independent mutations in the gene: distinct mutations within each population, the same mutation once per population"
+                : "Populations the gene is mutated in";
+            maxBox.title = "The most " + unitWords(2) + " any gene has";
+        }
+
         /* Each gene's populations recounted from the mutations that count, and the genes
            re-sorted: the shape the server sent, decided again under the checkbox. The cells
            keep every mutation, counted or not -- a gene that is in the table on the strength
@@ -246,14 +273,16 @@
                 Object.keys(gene.cells).forEach(function (sampleId) {
                     if (gene.cells[sampleId].some(counts)) { populations[populationOf[sampleId]] = true; }
                 });
-                var count = Object.keys(populations).length;
-                if (!count) { return; }
+                var pops = Object.keys(populations).length;
+                if (!pops) { return; }
+                var muts = countsOf(gene).n;
                 genes.push(Object.assign({}, gene, {
-                    count: count, populations: Object.keys(populations).sort()
+                    pops: pops, muts: muts, count: countBy === "mutations" ? muts : pops,
+                    populations: Object.keys(populations).sort()
                 }));
             });
             genes.sort(function (a, b) {
-                return (b.count - a.count) || String(a.seq_id).localeCompare(String(b.seq_id))
+                return (b.count - a.count) || (b.pops + b.muts - a.pops - a.muts) || String(a.seq_id).localeCompare(String(b.seq_id))
                     || ((a.start || 0) - (b.start || 0)) || a.name.localeCompare(b.name);
             });
             maxCount = Math.max(1, genes.reduce(function (most, g) { return Math.max(most, g.count); }, 0));
@@ -263,6 +292,112 @@
             if (minimum > maxCount) { minimum = maxCount; slider.value = box.value = String(minimum); }
         }
         recount();
+        showCountBy();
+        countBySelect.addEventListener("change", function () {
+            countBy = countBySelect.value === "mutations" ? "mutations" : "populations";
+            prefs.set("recurrent.count_by", countBy);
+            showCountBy();
+            recount();
+            refresh();
+        });
+
+        /* The count plots: one bar per shown gene, its height the gene's independent
+           mutations -- distinct (mutation, population) pairs among the ones that count, so a
+           different event counts again and so does the same event in another population,
+           while the same event in two samples of one population is one. That is N over the
+           bar, which can exceed the table's # Pops; it is the table's # Muts. Each pair falls into
+           its mutation's category, and is inactivating when its shade on this gene is solid.
+           The y axis is percent of each bar's own N or one scale of raw counts
+           (`recurrent.count_axis`), and the inactivating part of each segment may be hatched
+           (`recurrent.count_hatch`). */
+        function countsOf(gene) {
+            var pairs = {};
+            Object.keys(gene.cells).forEach(function (sampleId) {
+                gene.cells[sampleId].forEach(function (id) {
+                    if (counts(id)) { pairs[id + "\u0000" + populationOf[sampleId]] = id; }
+                });
+            });
+            var segments = {}, n = 0;
+            Object.keys(pairs).forEach(function (pair) {
+                var m = data.mutations[String(pairs[pair])];
+                var seg = segments[m.category] || (segments[m.category] = { all: 0, inactivating: 0 });
+                seg.all += 1;
+                if (m.shades[gene.key] === "solid") { seg.inactivating += 1; }
+                n += 1;
+            });
+            return { gene: gene, n: n, segments: segments };
+        }
+        var countAxis = prefs.get("recurrent.count_axis", "percent") === "count" ? "count" : "percent";
+        function showCountAxis() {
+            Array.prototype.forEach.call(root.querySelectorAll("[data-count-axis]"), function (button) {
+                button.classList.toggle("active", button.getAttribute("data-count-axis") === countAxis);
+            });
+        }
+        Array.prototype.forEach.call(root.querySelectorAll("[data-count-axis]"), function (button) {
+            button.addEventListener("click", function () {
+                countAxis = button.getAttribute("data-count-axis");
+                prefs.set("recurrent.count_axis", countAxis);
+                showCountAxis();
+                if (view === "counts") { drawCounts(shownGenes()); }
+            });
+        });
+        showCountAxis();
+        var hatchBox = root.querySelector("[data-role='count-hatch']");
+        hatchBox.checked = prefs.get("recurrent.count_hatch", false) === true;
+        hatchBox.addEventListener("change", function () {
+            prefs.set("recurrent.count_hatch", hatchBox.checked);
+            showLegends();
+            if (view === "counts") { drawCounts(shownGenes()); }
+        });
+        function showLegends() {
+            Array.prototype.forEach.call(root.querySelectorAll(".mr-legend-box"), function (box) {
+                var kind = box.getAttribute("data-legend");
+                box.hidden = kind === "glyph" ? view === "counts"
+                    : kind === "count" ? view !== "counts"
+                    : !(view === "counts" && hatchBox.checked);
+            });
+        }
+        /* On the page the legend is the boxes above the drawing; a file has no page around
+           it, so its legend is drawn in, under the bars. */
+        function countSvg(genes, fontFamily, withLegend) {
+            return window.mutintRecurrentCounts.draw(genes.map(countsOf), data,
+                                                     { axis: countAxis, hatch: hatchBox.checked, fontFamily: fontFamily,
+                                                       legend: !!withLegend });
+        }
+        function drawCounts(genes) {
+            countsBox.textContent = "";
+            if (genes.length) { countsBox.appendChild(countSvg(genes)); }
+            countsEmpty.hidden = genes.length > 0;
+        }
+        /* The CSV: a row per shown gene, N, then each category's count and how many of those
+           are predicted to inactivate the gene. */
+        function exportCountsCsv() {
+            var categories = data.bar_categories.slice().reverse();
+            var header = ["Gene", "Locus tag", "Populations", "N"];
+            categories.forEach(function (c) { header.push(c.words, c.words + " (inactivating)"); });
+            var lines = [header.map(csvCell).join(",")];
+            shownGenes().forEach(function (gene) {
+                var bar = countsOf(gene);
+                var row = [gene.name, gene.locus_tag || "", gene.pops, bar.n];
+                categories.forEach(function (c) {
+                    var seg = bar.segments[c.key] || { all: 0, inactivating: 0 };
+                    row.push(seg.all, seg.inactivating);
+                });
+                lines.push(row.map(csvCell).join(","));
+            });
+            window.mutintRecurrentPlot.download("\ufeff" + lines.join("\n") + "\n",
+                                                "recurrent_counts_" + fileStem + ".csv", "text/csv;charset=utf-8");
+        }
+        function exportCountsSvg() {
+            var svg = countSvg(shownGenes(), window.mutintRecurrentPlot.FILE_FONT_FAMILY, true);
+            window.mutintRecurrentPlot.download(window.mutintRecurrentPlot.serialize(svg),
+                                                "recurrent_counts_" + fileStem + ".svg", "image/svg+xml");
+        }
+        Array.prototype.forEach.call(root.querySelectorAll("[data-count-export]"), function (button) {
+            button.addEventListener("click", function () {
+                if (button.getAttribute("data-count-export") === "csv") { exportCountsCsv(); } else { exportCountsSvg(); }
+            });
+        });
 
         var minimum = Number(root.getAttribute("data-default-minimum")) || 1;
         var remembered = prefs.get(minKey, null);
@@ -272,7 +407,8 @@
         var view = prefs.get("recurrent.view", "table");
         var plotsTab = root.querySelector("[data-view='plots']");
         function tabDisabled(tab) { return tab.getAttribute("data-disabled") === "1"; }
-        if (view !== "plots" || tabDisabled(plotsTab)) { view = "table"; }
+        if (view === "plots" && tabDisabled(plotsTab)) { view = "table"; }
+        if (["table", "plots", "counts"].indexOf(view) < 0) { view = "table"; }
 
         /* Columns: the menu is mutintSelectList in toggle mode, `active` being shown. */
         var columnDefaults = {};
@@ -303,7 +439,7 @@
                     cell.hidden = !!hiddenColumns[key];
                 });
             });
-            if (view === "plots") { drawPlots(shownGenes()); } else { pinColumns(); }
+            if (view === "plots") { drawPlots(shownGenes()); } else if (view === "table") { pinColumns(); }
         }
 
         /* The gene columns stick to the left of the scroll box, each offset by the widths
@@ -369,7 +505,9 @@
                     tr.appendChild(td);
                     return td;
                 }
-                cell("count", String(gene.count)).title = gene.populations.join(", ");
+                cell("count", String(gene.count)).title = gene.pops + " population" + (gene.pops === 1 ? "" : "s")
+                    + ", " + gene.muts + " independent mutation" + (gene.muts === 1 ? "" : "s")
+                    + "\n" + gene.populations.join(", ");
                 cell("gene", gene.name);
                 cell("locus_tag", gene.locus_tag || "");
                 cell("location", location(gene));
@@ -411,7 +549,9 @@
                     last = gene.count;
                     var heading = document.createElement("h3");
                     heading.className = "mr-plot-group";
-                    heading.textContent = "Genes with " + gene.count + " recurrent mutation" + (gene.count === 1 ? "" : "s");
+                    heading.textContent = countBy === "mutations"
+                        ? "Genes with " + gene.count + " " + unitWords(gene.count)
+                        : "Genes mutated in " + gene.count + " " + unitWords(gene.count);
                     plots.appendChild(heading);
                 }
                 plots.appendChild(window.mutintRecurrentPlot.box(gene, data, extras(gene),
@@ -436,10 +576,10 @@
             var genes = shownGenes();
             var uncounted = uncountedShown(genes);
             countLine.textContent = genes.length + " gene" + (genes.length === 1 ? "" : "s")
-                + " mutated in ≥ " + minimum + " population" + (minimum === 1 ? "" : "s")
+                + (countBy === "mutations" ? " with ≥ " : " mutated in ≥ ") + minimum + " " + unitWords(minimum)
                 + (uncounted ? ". " + uncounted + " mutation" + (uncounted === 1 ? "" : "s")
                    + " spanning multiple genes " + (uncounted === 1 ? "is" : "are") + " shown but not counted." : "");
-            if (view === "plots") { drawPlots(genes); } else { drawTable(genes); }
+            if (view === "plots") { drawPlots(genes); } else if (view === "counts") { drawCounts(genes); } else { drawTable(genes); }
         }
 
         function setMinimum(value, save) {
@@ -458,6 +598,7 @@
            it all back. It stays put in both states, so what was folded is one click away.
            Remembered as `recurrent.options`. */
         var legend = root.querySelector(".mr-legend");
+
         var optionsShown = !(prefs.get("recurrent.options", null) || {}).hidden;
         function foldable() {
             var found = [], el = legend;
@@ -521,6 +662,14 @@
             });
             tableView.hidden = name !== "table";
             plotsView.hidden = name !== "plots";
+            countsView.hidden = name !== "counts";
+            ["count-axis-group", "count-hatch-group", "count-export-group"].forEach(function (role) {
+                root.querySelector("[data-role='" + role + "']").hidden = name !== "counts";
+            });
+            // The bars draw no glyphs and no gene columns: their own legend boxes replace the
+            // glyph ones, above the drawing as every view's legend is.
+            root.querySelector("[data-role='columns-group']").hidden = name === "counts";
+            showLegends();
             root.querySelector("[data-role='color-group']").hidden = name !== "plots";
             root.querySelector("[data-role='export-group']").hidden = name !== "table";
             root.querySelector("[data-role='column-color-group']").hidden = name !== "table";
