@@ -556,7 +556,7 @@
         return Math.max(400, (plots && plots.clientWidth) || 800);
     }
 
-    /* `extras` are the words the Columns menu adds to the heading: locus tag, location,
+    /* `extras` are the words the Labels menu adds to the heading: locus tag, location,
        description, whichever are shown. The count is not here: the page writes it once as a
        heading over each run of genes sharing it. With `options.pxPerBase` the drawing is as
        wide as its window at that scale rather than as wide as the box -- wider than the box

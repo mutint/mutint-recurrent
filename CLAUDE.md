@@ -143,8 +143,12 @@ rules are scoped to `.mutation-matrix-table`; the index comes from core's `palet
 and the color stays on the header -- the cells are plain. **Color samples by** switches the
 headers between the population's color, the treatment's (sorted treatments over the same
 eight, `treatment_palette` on each sample) and the header grey, one class on the table as
-the matrix's own boxes do, remembered as `recurrent.column_color`; the SVG export follows it. The Columns menu reaches the plots
-too: a shown column's words join each plot's heading.
+the matrix's own boxes do, remembered as `recurrent.column_color`; the SVG export follows it. The Columns menu reaches the
+gene plots too, where its button reads **Labels**: it is one menu and one remembered choice,
+and a shown column's words join each plot's heading. The count plots have neither, so it is
+hidden there. A control is hidden by its `hidden` attribute, which needs the
+`.mr-controls > [hidden]` rule in `recurrent.css`: Bootstrap's `.btn-group` sets a `display`
+that overrides the attribute.
 
 **Each plot is plain SVG built by `recurrent_plot.js`** -- rect, path, line, text and `<use>`
 of the sprite -- in genome orientation: the x axis runs the reader's **Flanking** (`recurrent.flank`, 300 bp
@@ -263,8 +267,7 @@ gene plots' file legend reads only the `glyph` ones). **Export plot** gives the 
 the legend drawn in under the axis (`options.legend`), listing only the categories present,
 since a file has no page around it -- XML declaration and Arial first,
 through the drawer's own `serialize`, with the hatch patterns in its own `<defs>` -- or a
-CSV of each gene's populations, N, and every category's count and inactivating count. The
-Columns menu is hidden in this view, as nothing in it draws a gene column.
+CSV of each gene's populations, N, and every category's count and inactivating count.
 
 ## Tests
 

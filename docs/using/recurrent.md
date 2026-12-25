@@ -73,7 +73,9 @@ point mutation or a mobile element above the gene, a bracket below it over the e
 large deletion, amplification, conversion or inversion -- carrying the same glyph, the mutation's description (the
 base and amino-acid change for a substitution) and the populations it was found in. **Fit to width** draws every gene across the page; **Same scale** draws them all at one scale,
 so a long gene is long and a short one short; a plot wider than the page scrolls sideways
-rather than shrinking. **Download SVG** saves one plot as a vector
+rather than shrinking. The **Labels** menu chooses what each heading says after the gene name: the locus tag, the
+location and the description. It is the table's **Columns** menu, so a choice made in one
+applies to both. **Download SVG** saves one plot as a vector
 file for a figure, at whichever scale is showing, and **Download PNG** the same plot as an
 image.
 

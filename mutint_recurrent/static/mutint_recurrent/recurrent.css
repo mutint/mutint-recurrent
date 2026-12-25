@@ -16,6 +16,9 @@
 .mr-plot .glyph-gray { fill: #b0b6bc; stroke: #b0b6bc; stroke-width: 1; }
 
 .mr-controls { align-items: center; }
+/* A control another tab owns. Bootstrap's `.btn-group` sets a `display` of its own, which
+   overrides the bare `hidden` attribute. */
+.mr-controls > [hidden] { display: none; }
 .mr-tabs { margin-bottom: 12px; }
 .mr-tabs > li > a { padding: 6px 14px; }
 .mr-display-controls { column-gap: 22px; }

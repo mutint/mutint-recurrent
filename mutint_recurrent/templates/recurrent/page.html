@@ -66,7 +66,7 @@
         <div class="btn-group" data-role="columns-group">
             <button type="button" class="btn btn-default dropdown-toggle"
                     data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                Columns <span class="caret"></span>
+                <span data-role="columns-title">Columns</span> <span class="caret"></span>
             </button>
             <ul class="dropdown-menu mutint-menu mutint-select-list" data-role="columns">
                 {% for column in columns %}
@@ -153,7 +153,7 @@
         {% endfor %}
         <fieldset class="mr-legend-box" data-legend="count-hatch" hidden>
             <legend>Mutation effect</legend>
-            <span class="mr-legend-entry"><span class="mr-swatch mr-swatch-hatch"></span> predicted to inactivate the gene</span>
+            <span class="mr-legend-entry"><span class="mr-swatch mr-swatch-hatch"></span> Predicted to inactivate the gene</span>
         </fieldset>
     </div>
 

@@ -131,7 +131,9 @@
         var GLYPH_WORDS = {}, SHADE_WORDS_SHORT = { solid: "inactivating", outline: "not inactivating", gray: "promoter" };
         Array.prototype.forEach.call(root.querySelectorAll(".mr-legend-box[data-legend='glyph']:first-of-type .mr-legend-entry"), function (entry) {
             var use = entry.querySelector("use");
-            GLYPH_WORDS[(use.getAttribute("href") || "").replace("#glyph-", "")] = entry.textContent.trim();
+            var words = entry.textContent.trim();
+            // The legend capitalizes its entries; inside a cell the words follow others.
+            GLYPH_WORDS[(use.getAttribute("href") || "").replace("#glyph-", "")] = words.charAt(0).toLowerCase() + words.slice(1);
         });
         function shownColumns() {
             var all = [
@@ -680,6 +682,8 @@
             // The bars draw no glyphs and no gene columns: their own legend boxes replace the
             // glyph ones, above the drawing as every view's legend is.
             root.querySelector("[data-role='columns-group']").hidden = name === "counts";
+            // One menu and one choice: columns of the table, words in a gene plot's heading.
+            root.querySelector("[data-role='columns-title']").textContent = name === "plots" ? "Labels" : "Columns";
             showLegends();
             root.querySelector("[data-role='color-group']").hidden = name !== "plots";
             root.querySelector("[data-role='export-group']").hidden = name !== "table";
