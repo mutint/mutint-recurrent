@@ -9,7 +9,8 @@ One 2000 bp contig of A's, with three CDS and a few codons set by hand:
 So a G->A at 130 is a nonsense SNP in geneA (TGG->TGA), at 160 a synonymous one in its first
 80% (CTG->CTA), and at 370 a synonymous one in its last 20%; a SNP at 950 is in geneB's
 promoter; a 2 bp deletion at 140 frameshifts geneA; and a 300 bp deletion at 350 clips the
-tail of geneA and the 3' end of geneB.
+tail of geneA and the 3' end of geneB. A C follows each deletion, because an indel in a run of
+A's is stored at the run's right end.
 
 Samples are breseq folders imported through core's own importer, so the annotation on each
 mutation is the one every real import gets. `write_samples` takes `{sample_name: gd_text}`.
@@ -37,6 +38,8 @@ def sequence():
     put(128, "TGG")
     put(158, "CTG")
     put(368, "CTG")
+    put(142, "C")
+    put(650, "C")
     return "".join(bases)
 
 
