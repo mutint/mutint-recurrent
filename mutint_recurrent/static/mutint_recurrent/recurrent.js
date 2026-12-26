@@ -381,7 +381,7 @@
         function exportCountsCsv() {
             var categories = data.bar_categories.slice().reverse();
             var header = ["Gene", "Locus tag", "Populations", "N"];
-            categories.forEach(function (c) { header.push(c.words, c.words + " (inactivating)"); });
+            categories.forEach(function (c) { header.push(c.name, c.name + " (inactivating)"); });
             var lines = [header.map(csvCell).join(",")];
             shownGenes().forEach(function (gene) {
                 var bar = countsOf(gene);

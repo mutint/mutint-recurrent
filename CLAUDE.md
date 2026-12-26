@@ -237,7 +237,7 @@ a glyph this table does not name.
 | | Indel or multibase substitution (≤ 50 bp) | triangle, inverted triangle; a length-keeping SUB | `#999999` |
 | | Deletion (> 50 bp) | trapezoid | `#000000` |
 | | Insertion or amplification (> 50 bp) | inverted trapezoid | `#56B4E9` |
-| | Other structural (INV, CON, INT) | parallelogram, barbell | `#FFFFFF` |
+| | Other structural mutation | parallelogram, barbell | `#FFFFFF` |
 | narrow, continuing it | Nonsense | tombstone | `#D55E00` |
 | | Nonsynonymous | square | `#0072B2` |
 | | Synonymous | circle | `#009E73` |
