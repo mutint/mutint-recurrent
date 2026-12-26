@@ -1,6 +1,7 @@
 """The derivation: what counts, toward which gene, in which shade, and what a plot shows."""
 
 
+from mutint_sample.tests.second_caller import SecondCallerMixin
 from mutint_sample.models import Sample
 
 from mutint_recurrent import glyphs
@@ -219,3 +220,11 @@ class OverlapTestCase(fx.RecurrentFixture):
         w = self.genes["geneY"]["window"]
         self.assertIn("geneA", [n["name"] for n in w["neighbors"]])
         self.assertIsNone(w["promoter"])
+
+
+class SecondCallerTestCase(SecondCallerMixin, fx.RecurrentFixture):
+    SAMPLES = {"1-1-1-1": [fx.NONSENSE_A, fx.PROMOTER_B], "2-1-1-1": [fx.SYNONYMOUS_A],
+               "2-2-1-1": [fx.SPANNING_AB]}
+
+    def answers(self):
+        return recurrent_genes(self.experiment)
