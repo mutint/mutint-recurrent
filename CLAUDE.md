@@ -233,7 +233,7 @@ a glyph this table does not name.
 
 | group | category | glyphs | colour |
 |---|---|---|---|
-| wide, from the left | Insertion sequence | bowtie | `#CC79A7` |
+| wide, from the left | Mobile element insertion | bowtie | `#CC79A7` |
 | | Indel or multibase substitution (≤ 50 bp) | triangle, inverted triangle; a length-keeping SUB | `#999999` |
 | | Deletion (> 50 bp) | trapezoid | `#000000` |
 | | Insertion or amplification (> 50 bp) | inverted trapezoid | `#56B4E9` |

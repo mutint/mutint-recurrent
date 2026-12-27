@@ -90,7 +90,7 @@ count of populations.
 Each bar is divided by the kind of mutation. Base substitutions -- intergenic, in an RNA gene
 or pseudogene, synonymous, nonsynonymous, nonsense -- are a thinner bar continuing it. Large
 deletions, small indels and multibase substitutions (up to 50 bp), large insertions and
-amplifications, insertion sequences, and other structural changes (inversions,
+amplifications, mobile element insertions, and other structural changes (inversions,
 conversions) are the thick bar, from the left.
 The colors are chosen to stay distinguishable to readers with the common forms of color
 blindness, and the legend above the plot names them.
