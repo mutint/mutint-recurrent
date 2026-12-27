@@ -1,11 +1,16 @@
 """The derivation: what counts, toward which gene, in which shade, and what a plot shows."""
 
+import random
+from types import SimpleNamespace
 
+from django.test import SimpleTestCase
+
+from mutint_import.annotate.annotator import PROMOTER_DISTANCE
 from mutint_sample.tests.second_caller import SecondCallerMixin
 from mutint_sample.models import Sample
 
 from mutint_recurrent import glyphs
-from mutint_recurrent.analysis import recurrent_genes
+from mutint_recurrent.analysis import MAX_FLANK_BASES, GeneIndex, recurrent_genes
 from mutint_recurrent.glyphs import BAR_CATEGORIES
 from mutint_recurrent.tests import fixture as fx
 
@@ -228,3 +233,58 @@ class SecondCallerTestCase(SecondCallerMixin, fx.RecurrentFixture):
 
     def answers(self):
         return recurrent_genes(self.experiment)
+
+
+class PlotWindowTestCase(SimpleTestCase):
+    """The lookup against the rule it stands for, on genes that overlap, nest and repeat."""
+
+    LENGTH = 9000
+
+    def index(self, rng):
+        features = []
+        for number in range(rng.randint(1, 25)):
+            strand = rng.choice((1, -1))
+            start = rng.randint(1, self.LENGTH - 700)
+            locations = [SimpleNamespace(start_1=start, end_1=start + rng.randint(5, 600),
+                                         strand=strand)]
+            if rng.random() < 0.2:
+                again = locations[0].end_1 + rng.randint(-3, 60)
+                locations.append(SimpleNamespace(start_1=again, end_1=again + 40, strand=strand))
+            feature = SimpleNamespace(name="g%d" % number, locus_tag="", locations=locations,
+                                      is_gene=lambda: True)
+            for location in locations:
+                location.feature = feature
+            features.append(feature)
+
+        class Contig:
+            def __len__(contig):
+                return self.LENGTH
+
+        contig = Contig()
+        contig.features = features
+        contig.gene_locations = sorted((loc for f in features for loc in f.locations),
+                                       key=lambda loc: (loc.start_1, loc.end_1))
+        return GeneIndex({"chr": contig}), features, contig.gene_locations
+
+    def test_it_finds_what_reading_every_gene_would(self):
+        rng = random.Random(1)
+        for _ in range(150):
+            index, features, locations = self.index(rng)
+            for feature in features:
+                start, end, strand = index.span(feature)
+                others = [loc for loc in locations if loc.feature is not feature]
+                if strand == -1:
+                    nearest = min((loc.start_1 for loc in others if loc.end_1 > end),
+                                  default=self.LENGTH + 1)
+                    promoter = [end + 1, min(nearest - 1, end + PROMOTER_DISTANCE)]
+                else:
+                    nearest = max((loc.end_1 for loc in others if loc.start_1 < start), default=0)
+                    promoter = [max(nearest + 1, start - PROMOTER_DISTANCE), start - 1]
+                reach = MAX_FLANK_BASES + PROMOTER_DISTANCE
+                window = index.plot_window(feature)
+                self.assertEqual(promoter if promoter[0] <= promoter[1] else None,
+                                 window["promoter"])
+                self.assertEqual(
+                    [(loc.start_1, loc.end_1) for loc in others
+                     if loc.end_1 >= start - reach and loc.start_1 <= end + reach],
+                    [(gene["start"], gene["end"]) for gene in window["neighbors"]])

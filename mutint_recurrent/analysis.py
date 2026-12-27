@@ -30,6 +30,8 @@ reader's frequency filter is deliberately **not** applied -- every present call 
 
 import collections
 import re
+from bisect import bisect_left, bisect_right
+from itertools import accumulate
 
 from mutint_import.annotate.annotator import PROMOTER_DISTANCE
 from mutint_import.annotate.display import gene_list_names, text_from_html
@@ -113,6 +115,7 @@ class GeneIndex:
         self.by_tag = {}
         self.by_name = {}
         self.contig_of = {}
+        self._edges = {}
         if references is None:
             return
         for seq_id in references:
@@ -154,6 +157,24 @@ class GeneIndex:
             "type": feature.type,
         }
 
+    def edges(self, seq_id):
+        """What `plot_window` looks a contig's genes up in, made once per contig:
+
+        `(starts, reach, ends, following)`. `starts` is each gene location's start, in the
+        order of `gene_locations`, which is by start; `reach[i]` is the furthest end of the
+        locations up to `i`. `ends` is every end in order, and `following[i]` the earliest
+        start among the locations ending at `ends[i]` or later.
+        """
+        if seq_id not in self._edges:
+            locations = self.references[seq_id].gene_locations
+            by_end = sorted((location.end_1, location.start_1) for location in locations)
+            following = list(accumulate((start for _end, start in reversed(by_end)), min))
+            self._edges[seq_id] = (
+                [location.start_1 for location in locations],
+                list(accumulate((location.end_1 for location in locations), max)),
+                [end for end, _start in by_end], following[::-1])
+        return self._edges[seq_id]
+
     def plot_window(self, feature):
         """What the gene's plot can show: its promoter band and every gene near it.
 
@@ -175,14 +196,11 @@ class GeneIndex:
         start, end, strand = self.span(feature)
 
         # The nearest gene edges either side, overlapping or not, clip the promoter band.
-        previous_edge = following_edge = None
-        for location in sequence.gene_locations:
-            if location.feature is feature:
-                continue
-            if location.start_1 < start and (previous_edge is None or location.end_1 > previous_edge):
-                previous_edge = location.end_1
-            if location.end_1 > end and (following_edge is None or location.start_1 < following_edge):
-                following_edge = location.start_1
+        # None of the gene's own locations starts before it or ends after it.
+        starts, furthest, ends, following = self.edges(seq_id)
+        before, after = bisect_left(starts, start), bisect_right(ends, end)
+        previous_edge = furthest[before - 1] if before else None
+        following_edge = following[after] if after < len(ends) else None
 
         if strand == -1:
             promoter = (end + 1, min(following_edge - 1 if following_edge else contig_length,
@@ -200,7 +218,7 @@ class GeneIndex:
             "start": location.start_1,
             "end": location.end_1,
             "strand": location.strand,
-        } for location in sequence.gene_locations
+        } for location in sequence.gene_locations[bisect_left(furthest, lo):bisect_right(starts, hi)]
             if location.feature is not feature and location.end_1 >= lo and location.start_1 <= hi]
         return {
             "contig_length": contig_length,
