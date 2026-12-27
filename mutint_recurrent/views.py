@@ -48,10 +48,7 @@ def recurrent(request):
     user = request.user
     authenticated = bool(user is not None and user.is_authenticated)
     context.update({
-        "experiment_id": experiment.id,
-        "experiment_name": experiment.name,
-        "project_name": experiment.project.name,
-        "project_id": experiment.project.id,
+        **experiment.experiment_context(),
         "title": experiment.name + " Recurrent",
         # What a download is named by: the project and the experiment, never an id.
         "file_stem": "%s_%s" % (safe_filename(experiment.project.name),

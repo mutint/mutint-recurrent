@@ -4,6 +4,7 @@ import json
 import re
 
 from django.contrib.auth.models import User
+from django.test import override_settings
 
 from mutint_recurrent.tests import fixture as fx
 
@@ -20,6 +21,7 @@ class PageTestCase(fx.RecurrentFixture):
     def get(self):
         return self.client.get("/recurrent/", {"experiment_id": self.experiment.id})
 
+    @override_settings(MUTINT_ACCESSIONS={})   # a site that numbers things draws more
     def test_the_page_renders_under_the_experiments_header(self):
         response = self.get()
         self.assertEqual(200, response.status_code)
