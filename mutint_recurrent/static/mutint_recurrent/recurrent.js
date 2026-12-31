@@ -471,12 +471,12 @@
             });
         }
 
+        // Sized by core's js/scroll_box.js, like every table that scrolls in a box; this
+        // is for when the table's tab is shown or its rows are drawn again.
         function sizeScrollBox() {
-            var top = scrollBox.getBoundingClientRect().top + window.scrollY;
-            var height = window.innerHeight - top - 30;
-            scrollBox.style.maxHeight = Math.max(240, height) + "px";
+            if (window.mutintScrollBoxes) { window.mutintScrollBoxes.size(); }
         }
-        window.addEventListener("resize", function () { sizeScrollBox(); pinColumns(); });
+        window.addEventListener("resize", pinColumns);
 
         function shownGenes() {
             return genes.filter(function (gene) { return gene.count >= minimum; });
